@@ -15,3 +15,8 @@ indent_size = 2
 # Testes usam nomes descritivos com sublinhado (Quando_x_entao_y).
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+
+# Migrações são geradas pelo EF Core; não aplicar regras de estilo/desempenho a elas.
+[src/Velas.Infrastructure/Dados/Migracoes/**.cs]
+generated_code = true
+dotnet_diagnostic.CA1861.severity = none

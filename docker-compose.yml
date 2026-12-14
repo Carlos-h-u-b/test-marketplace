@@ -1,0 +1,30 @@
+# Ambiente local de desenvolvimento. NÃO usar em produção.
+# Senhas vêm do arquivo .env (fora do git). Copie .env.example para .env e troque os valores.
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: velas
+      POSTGRES_USER: velas_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      VELAS_SENHA_MIGRADOR: ${VELAS_SENHA_MIGRADOR:?defina VELAS_SENHA_MIGRADOR no .env}
+      VELAS_SENHA_APP: ${VELAS_SENHA_APP:?defina VELAS_SENHA_APP no .env}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    ports:
+      # Só a sua máquina acessa (não expõe o banco para a rede).
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dados-postgres:/var/lib/postgresql
+      - ./deploy/postgres/papeis.sql:/papeis.sql:ro
+      - ./deploy/postgres/init-local.sh:/docker-entrypoint-initdb.d/01-papeis.sh:ro
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U velas_admin -d velas"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  dados-postgres:

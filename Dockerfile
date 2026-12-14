@@ -5,7 +5,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Restaura usando os lock files em modo travado: pacote alterado sem revisão = build falha.
-COPY global.json nuget.config Directory.Build.props Directory.Packages.props Velas.slnx ./
+COPY .editorconfig global.json nuget.config Directory.Build.props Directory.Packages.props Velas.slnx ./
 COPY src/ src/
 RUN dotnet restore src/Velas.Web/Velas.Web.csproj --locked-mode
 

@@ -2,11 +2,20 @@ using System.Net;
 
 namespace Velas.IntegrationTests;
 
-public class CabecalhosDeSegurancaTests : IClassFixture<FabricaDaLoja>
+[Collection(ColecaoDoBanco.Nome)]
+public sealed class CabecalhosDeSegurancaTests : IDisposable
 {
     private readonly HttpClient _cliente;
 
-    public CabecalhosDeSegurancaTests(FabricaDaLoja fabrica) => _cliente = fabrica.ClienteHttps();
+    private readonly FabricaDaLoja _fabricaPropria;
+
+    public CabecalhosDeSegurancaTests(BancoDeTeste banco)
+    {
+        _fabricaPropria = new FabricaDaLoja(banco);
+        _cliente = _fabricaPropria.ClienteHttps();
+    }
+
+    public void Dispose() => _fabricaPropria.Dispose();
 
     [Theory]
     [InlineData("/")]               // página Blazor

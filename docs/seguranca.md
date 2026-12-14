@@ -33,6 +33,25 @@ Segurança é o requisito número 1 do projeto. Este documento registra **cada d
 | Segredos no repositório | `.gitignore` bloqueia `.env`, `*.pfx`, `*.pem`, `appsettings.*.local.json`; em desenvolvimento usa-se `dotnet user-secrets`; em produção, variáveis de ambiente / cofre da hospedagem; **Gitleaks** no CI varre todo o histórico | `.gitignore`, `.github/workflows/ci.yml` |
 | Contêiner comprometido | Imagem **chiseled** (sem shell nem gerenciador de pacotes) rodando como **usuário não-root**; recomendado rodar com `--read-only --cap-drop ALL --security-opt no-new-privileges` | `Dockerfile` |
 
+## 2.1 Banco de dados (PR 2)
+
+| Ameaça | Controle | Onde |
+|---|---|---|
+| SQL injection | Todo acesso via **EF Core/LINQ** (consultas parametrizadas). SQL bruto só com `ExecuteSql`/`FromSql` interpolado, que o EF transforma em parâmetros. Analisador CA2100 quebra o build se SQL for montado com strings | `Velas.Infrastructure/Dados` |
+| Invasor usando a conta da aplicação para destruir ou roubar o banco | **Dois usuários no PostgreSQL**: `velas_app` (aplicação) só faz `SELECT/INSERT/UPDATE/DELETE` no esquema `loja`; não cria, altera, apaga nem trunca tabelas, não cria funções, não lê arquivos do servidor nem vê o histórico de migrações. `velas_migrador` é dono do esquema e só é usado no deploy (`dotnet Velas.Web.dll migrar`). Nenhum dos dois é superusuário | `deploy/postgres/papeis.sql`, `Dados/Migrador.cs` |
+| Consulta travada ou abuso de conexões | `velas_app` com `statement_timeout=30s`, `idle_in_transaction_session_timeout=60s`, `lock_timeout=10s` e no máximo 60 conexões; pool da aplicação limitado a 50 e timeout de comando de 30 s | `papeis.sql`, `Dados/ConexaoSegura.cs` |
+| Interceptação do tráfego com o banco | Fora do ambiente de desenvolvimento, a aplicação **recusa iniciar** se o banco for remoto e a conexão não usar `SSL Mode=VerifyFull` (ou `VerifyCA`) | `Dados/ConexaoSegura.cs` |
+| Vazamento de dados em logs e erros | `Include Error Detail=false`, `Log Parameters=false` e `EnableSensitiveDataLogging(false)`: valores de parâmetros nunca aparecem em log nem em mensagem de erro. Mensagens de erro de configuração não incluem a string de conexão | `Dados/ConexaoSegura.cs`, `Dados/ConfiguracaoDoBanco.cs` |
+| Dado inválido gravado por bug ou acesso indevido | Restrições no próprio banco: `CHECK` (preço > 0, estoque ≥ 0, reservado ≤ estoque, URL de imagem só `https://`), `UNIQUE` (slug, SKU, aroma × tamanho) e chaves estrangeiras com `RESTRICT` | `Dados/Configuracoes/CatalogoConfiguracoes.cs` |
+| Duas pessoas alterando o estoque ao mesmo tempo | Concorrência otimista com a coluna de sistema `xmin`: a segunda gravação falha em vez de sobrescrever a primeira | idem |
+| Enumeração de registros pela URL | IDs são **UUID v7**, não inteiros sequenciais | `Velas.Domain/Comum/Entidade.cs` |
+| Perda das chaves de cookies a cada reinício | Chaves do **Data Protection** persistidas na tabela `loja.chaves_data_protection` | `Dados/ConfiguracaoDoBanco.cs` |
+| Banco exposto na rede local (desenvolvimento) | Docker Compose publica a porta só em `127.0.0.1`, senhas vêm do `.env` (fora do git) e o PostgreSQL usa `scram-sha-256` | `docker-compose.yml`, `.env.example` |
+
+> **Pendente para o deploy:** as chaves do Data Protection ficam no banco sem criptografia própria (o log avisa com `XmlKeyManager[35]`). Em produção, proteger com `ProtectKeysWithAzureKeyVault` ou com um certificado, junto com a escolha da hospedagem.
+
+Os testes em `tests/Velas.IntegrationTests/PrivilegiosDoBancoTests.cs` e `CatalogoNoBancoTests.cs` sobem um **PostgreSQL real** (Testcontainers), criam os usuários com o mesmo `papeis.sql` de produção, aplicam as migrações com o migrador e comprovam cada item acima, inclusive que `'; DROP TABLE ...` é gravado como texto e não executado.
+
 ## 3. Cadeia de build e dependências
 
 | Controle | Onde |
@@ -70,12 +89,11 @@ Também foi verificado manualmente, com Chromium em modo produção, que a pági
 
 Estas regras valem para todo código novo e são checadas na revisão de PR.
 
-### Dados e banco (PR 2)
+### Dados e banco
 
-- **Somente EF Core / LINQ.** Proibido montar SQL com concatenação ou interpolação de strings. SQL bruto só com `FromSql($"...")` (parametrizado automaticamente), nunca `FromSqlRaw` com dados do usuário.
-- **Usuário do PostgreSQL com menor privilégio:** a aplicação usa um usuário que só faz `SELECT/INSERT/UPDATE/DELETE`; migrações rodam com outro usuário, só no deploy.
-- Conexão com o banco sempre com TLS (`SSL Mode=VerifyFull` em produção).
-- **Chaves do Data Protection persistidas no banco** (hoje ficam em memória e se perdem ao reiniciar o contêiner).
+- **Somente EF Core / LINQ.** Proibido montar SQL com concatenação de strings. SQL bruto só com `FromSql($"...")`/`ExecuteSql($"...")` (parametrizados automaticamente), nunca `FromSqlRaw`/`ExecuteSqlRaw` com dados do usuário.
+- Toda tabela nova é criada por migração; o usuário da aplicação recebe só os privilégios de dados automaticamente. Nunca dar privilégios extras a `velas_app`.
+- Regras de negócio importantes também viram `CHECK`/`UNIQUE` no banco.
 - Valores monetários em centavos (`int`), nunca `float`.
 
 ### Autenticação e autorização (PR 3)
@@ -111,6 +129,10 @@ Estas regras valem para todo código novo e são checadas na revisão de PR.
 - [ ] `AllowedHosts` com o domínio real, ex.: `minhaloja.com.br;www.minhaloja.com.br`.
 - [ ] TLS terminado no proxy da hospedagem e o IP/rede dele em `Seguranca__RedesDeProxiesConfiaveis__0`.
 - [ ] Segredos (banco, Mercado Pago, Google, e-mail) só em variáveis de ambiente ou cofre (Azure Key Vault), nunca em `appsettings.json`.
+- [ ] Usuários do banco criados com `deploy/postgres/papeis.sql`, senhas longas e aleatórias, diferentes entre si.
+- [ ] `ConnectionStrings__Velas` (usuário `velas_app`) na aplicação e `ConnectionStrings__VelasMigracoes` (usuário `velas_migrador`) **só** no passo de deploy que roda `migrar`; ambas com `SSL Mode=VerifyFull`.
+- [ ] Chaves do Data Protection protegidas em repouso (Key Vault ou certificado).
+- [ ] Banco sem acesso público pela internet (rede privada ou firewall liberando só a aplicação) e backups criptografados.
 - [ ] Contêiner com `--read-only --cap-drop ALL --security-opt no-new-privileges`.
 - [ ] No GitHub: ativar *secret scanning* e *push protection*, Dependabot alerts e proteção da branch `main` (PR obrigatório + CI verde).
 - [ ] Depois do domínio estável, avaliar `preload` no HSTS.
