@@ -4,7 +4,7 @@ Loja online própria para vender as velas da marca diretamente ao consumidor. **
 
 ## Status
 
-🚧 **Fase de documentação.** Ainda não há código neste repositório. A visão do produto, o escopo do MVP, a stack e o modelo de dados estão descritos em [docs/visao-e-arquitetura.md](docs/visao-e-arquitetura.md).
+🚧 **Início do desenvolvimento.** A solução .NET 10 e a base de segurança estão prontas; banco, autenticação e as telas da loja vêm nas próximas etapas. A visão do produto está em [docs/visao-e-arquitetura.md](docs/visao-e-arquitetura.md) e as decisões de segurança em [docs/seguranca.md](docs/seguranca.md).
 
 ## O que a loja vai oferecer (MVP)
 
@@ -54,20 +54,41 @@ tests/
   Velas.E2ETests/       # Playwright
 docs/
   visao-e-arquitetura.md
+  seguranca.md          # decisões e regras de segurança
 ```
 
 Um único projeto web e um único deploy.
 
 ## Como rodar localmente
 
-> ⏳ **A preencher quando o código existir.** Esta seção deve cobrir:
+**Pré-requisitos:** [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) (a versão mínima está em `global.json`) e, opcionalmente, Docker.
 
-- **Pré-requisitos:** versão do .NET SDK, Docker, etc.
-- **Banco de dados:** como subir o PostgreSQL (ex.: `docker compose up`) e aplicar as migrações do EF Core.
-- **Configuração:** variáveis de ambiente necessárias (conexão com o banco, chaves de sandbox do Mercado Pago, Cloudinary, e-mail, login com Google). Segredos nunca devem ser commitados.
-- **Execução:** comando para iniciar a aplicação e a URL local.
-- **Testes:** como rodar os testes unitários, de integração e end-to-end.
-- **Usuário administrador:** como criar o primeiro usuário com papel `ADMIN`.
+```bash
+dotnet dev-certs https --trust   # certificado HTTPS local (uma vez)
+dotnet run --project src/Velas.Web
+```
+
+A loja abre em `https://localhost:7221`. O site funciona **apenas em HTTPS**, inclusive localmente, porque os cookies de segurança exigem conexão segura.
+
+**Testes:**
+
+```bash
+dotnet test
+```
+
+**Segredos:** nunca coloque senhas ou chaves em `appsettings.json`. Em desenvolvimento use `dotnet user-secrets --project src/Velas.Web set "Chave" "valor"`; em produção, variáveis de ambiente. Detalhes em [docs/seguranca.md](docs/seguranca.md).
+
+**Docker:**
+
+```bash
+docker build -t velas-web .
+docker run --rm -p 8080:8080 --read-only --cap-drop ALL --security-opt no-new-privileges \
+  -e AllowedHosts=localhost velas-web
+```
+
+O contêiner escuta HTTP na porta 8080 e espera estar atrás de um proxy que termina o TLS (configurado em `Seguranca:RedesDeProxiesConfiaveis`). Sem isso, ele redireciona tudo para HTTPS.
+
+> ⏳ Banco de dados (PostgreSQL + migrações) e criação do primeiro administrador entram nas próximas etapas.
 
 ## Roteiro
 
@@ -81,3 +102,4 @@ Um único projeto web e um único deploy.
 ## Documentação
 
 - [Visão e arquitetura](docs/visao-e-arquitetura.md): visão do produto, escopo do MVP, stack, modelo de dados, requisitos não funcionais e questões em aberto.
+- [Segurança](docs/seguranca.md): controles implementados, regras para as próximas etapas e checklist de produção.

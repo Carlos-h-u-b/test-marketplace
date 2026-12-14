@@ -1,0 +1,43 @@
+using Velas.Web.Seguranca;
+
+namespace Velas.UnitTests;
+
+public class PoliticaDeConteudoTests
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Nunca_permite_script_inline_nem_eval(bool desenvolvimento)
+    {
+        var csp = PoliticaDeConteudo.Montar(desenvolvimento);
+
+        Assert.DoesNotContain("unsafe-inline", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsafe-eval", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("*", csp.Replace("localhost:*", "", StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("default-src 'self'")]
+    [InlineData("script-src 'self'")]
+    [InlineData("object-src 'none'")]
+    [InlineData("frame-ancestors 'none'")]
+    [InlineData("base-uri 'self'")]
+    [InlineData("form-action 'self'")]
+    [InlineData("connect-src 'self'")]
+    [InlineData("upgrade-insecure-requests")]
+    public void Producao_tem_as_diretivas_essenciais(string diretiva)
+    {
+        var diretivas = PoliticaDeConteudo.Montar(desenvolvimento: false).Split("; ");
+
+        Assert.Contains(diretiva, diretivas);
+    }
+
+    [Fact]
+    public void Desenvolvimento_libera_websocket_local_apenas_para_hot_reload()
+    {
+        var csp = PoliticaDeConteudo.Montar(desenvolvimento: true);
+
+        Assert.Contains("connect-src 'self' ws://localhost:* wss://localhost:*", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("upgrade-insecure-requests", csp, StringComparison.Ordinal);
+    }
+}

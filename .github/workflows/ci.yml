@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Menor privilégio: o token do workflow só lê o repositório.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-e-testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Actions fixadas por SHA de commit (não por tag, que pode ser movida). O Dependabot atualiza.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # Restore em locked mode (CI=true) + NuGetAudit: falha se houver pacote vulnerável ou alterado.
+      - name: Restore
+        run: dotnet restore Velas.slnx
+
+      - name: Build (avisos = erros)
+        run: dotnet build Velas.slnx --no-restore -c Release
+
+      - name: Testes
+        run: dotnet test Velas.slnx --no-build -c Release
+
+      - name: Pacotes vulneráveis (inclui transitivos)
+        run: |
+          dotnet list Velas.slnx package --vulnerable --include-transitive 2>&1 | tee vulneraveis.txt
+          if grep -q -i "has the following vulnerable packages" vulneraveis.txt; then
+            echo "::error::Há pacotes com vulnerabilidades conhecidas."
+            exit 1
+          fi
+
+  imagem-docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build da imagem
+        run: docker build -t velas-web:ci .
+
+  segredos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # varre todo o histórico, não só o último commit
+          persist-credentials: false
+      # Falha se encontrar chave de API, senha, token ou certificado commitado.
+      - name: Gitleaks
+        run: >
+          docker run --rm -v "$PWD:/repo"
+          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo
+          ghcr.io/gitleaks/gitleaks:v8.30.1
+          git /repo --redact --verbose --exit-code 1

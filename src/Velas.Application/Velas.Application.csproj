@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Velas.Domain\Velas.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -276,7 +276,7 @@ Restrição: único (`vela_id`, `aroma_id`, `tamanho`).
 - **LGPD**: coletar só os dados necessários, política de privacidade, exclusão de conta sob pedido. Dados de cartão nunca passam pelo nosso servidor (tokenização do Mercado Pago).
 - **Desempenho**: páginas de catálogo renderizadas no servidor com cache; meta de LCP < 2,5 s no celular.
 - **Acessibilidade**: WCAG 2.1 AA nas páginas de compra.
-- **Segurança**: senhas com hash (padrão do ASP.NET Core Identity), proteção antiforgery (CSRF) do ASP.NET Core, rate limit em login e checkout, autenticação em dois fatores para administradores, segredos apenas em variáveis de ambiente.
+- **Segurança**: senhas com hash (padrão do ASP.NET Core Identity), proteção antiforgery (CSRF) do ASP.NET Core, rate limit em login e checkout, autenticação em dois fatores para administradores, segredos apenas em variáveis de ambiente. Detalhes e decisões em [seguranca.md](seguranca.md).
 
 ## 6. Roteiro sugerido
 

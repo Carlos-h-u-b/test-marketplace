@@ -1,0 +1,24 @@
+@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Erro</PageTitle>
+
+@* Mensagem genérica de propósito: nenhum detalhe interno (stack trace, SQL, caminhos) chega ao visitante.
+   O código abaixo permite cruzar o relato do cliente com o log do servidor. *@
+<h1>Algo deu errado.</h1>
+<p>Não foi possível concluir sua solicitação. Tente novamente em instantes.</p>
+
+@if (!string.IsNullOrEmpty(RequestId))
+{
+    <p>Código do erro: <code>@RequestId</code></p>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.TraceId.ToString() ?? HttpContext?.TraceIdentifier;
+}
