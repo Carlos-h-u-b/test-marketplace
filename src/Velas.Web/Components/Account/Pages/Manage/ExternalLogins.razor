@@ -79,8 +79,6 @@
     [SupplyParameterFromForm]
     private string? ProviderKey { get; set; }
 
-    [SupplyParameterFromQuery]
-    private string? Action { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -104,9 +102,15 @@
 
         showRemoveButton = passwordHash is not null || currentLogins.Count > 1;
 
-        if (HttpMethods.IsGet(HttpContext.Request.Method) && Action == LinkLoginCallbackAction)
+        if (HttpMethods.IsGet(HttpContext.Request.Method))
         {
-            await OnGetLinkLoginCallbackAsync();
+            // Vincula só se existir o cookie externo criado pelo provedor para ESTE usuário
+            // (o Identity confere o ID gravado nele). Parâmetros da URL não decidem nada.
+            var info = await SignInManager.GetExternalLoginInfoAsync(await UserManager.GetUserIdAsync(user));
+            if (info is not null)
+            {
+                await VincularLoginExternoAsync(user, info);
+            }
         }
     }
 
@@ -130,28 +134,15 @@
         }
     }
 
-    private async Task OnGetLinkLoginCallbackAsync()
+    private async Task VincularLoginExternoAsync(Usuario user, ExternalLoginInfo info)
     {
-        if (user is null)
-        {
-            RedirectManager.RedirectToInvalidUser(UserManager, HttpContext);
-            return;
-        }
-
-        var userId = await UserManager.GetUserIdAsync(user);
-        var info = await SignInManager.GetExternalLoginInfoAsync(userId);
-        if (info is null)
-        {
-            RedirectManager.RedirectToCurrentPageWithStatus("Error: Could not load external login info.", HttpContext);
-            return;
-        }
-
         var result = await UserManager.AddLoginAsync(user, info);
+
+        // O cookie externo é de uso único: apagado com sucesso ou com erro.
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+
         if (result.Succeeded)
         {
-            // Clear the existing external cookie to ensure a clean login process
-            await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
-
             RedirectManager.RedirectToCurrentPageWithStatus("The external login was added.", HttpContext);
         }
         else
