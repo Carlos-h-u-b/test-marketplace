@@ -46,8 +46,10 @@ Segurança é o requisito número 1 do projeto. Este documento registra **cada d
 | GitHub Actions fixadas por **SHA de commit**, token com permissão só de leitura, `persist-credentials: false` | `.github/workflows/ci.yml` |
 | `dotnet list package --vulnerable --include-transitive` no CI | `.github/workflows/ci.yml` |
 | **Dependabot** semanal para NuGet, Actions e imagem Docker | `.github/dependabot.yml` |
+| **CodeQL** (análise estática de segurança, consultas `security-extended`) em C# e nos workflows, a cada PR, push na `main` e toda segunda | `.github/workflows/codeql.yml` |
+| **Dependency Review**: PR que adiciona dependência com vulnerabilidade moderada ou pior é bloqueado | `.github/workflows/ci.yml` |
 
-> **CodeQL:** a análise estática do GitHub (CodeQL) só funciona em repositório privado com o *GitHub Code Security* (pago). Por isso não foi incluída agora. Se o repositório ficar público ou o recurso for contratado, basta adicionar o workflow.
+> O repositório é **público**: qualquer pessoa lê o código. Isso não reduz a segurança (a proteção não depende de esconder o código), mas reforça a regra de nunca commitar segredos, dados de clientes ou dumps de banco.
 
 ## 4. Testes automatizados de segurança
 
