@@ -1,0 +1,63 @@
+using Velas.Domain.Comum;
+
+namespace Velas.Domain.Catalogo;
+
+/// <summary>Produto do catálogo. O que é vendido de fato é uma <see cref="VariacaoVela"/>.</summary>
+public sealed class Vela : Entidade
+{
+    private readonly List<VariacaoVela> _variacoes = [];
+    private readonly List<ImagemVela> _imagens = [];
+
+    private Vela() { Nome = null!; Slug = null!; Descricao = null!; }
+
+    public Vela(Guid categoriaId, string nome, string slug, string descricao, TipoCera tipoCera)
+    {
+        CategoriaId = categoriaId;
+        Nome = Garantir.TextoObrigatorio(nome, Limites.Nome, nameof(nome));
+        Slug = Garantir.Slug(slug, nameof(slug));
+        Descricao = Garantir.TextoObrigatorio(descricao, Limites.Descricao, nameof(descricao));
+        TipoCera = Enum.IsDefined(tipoCera) ? tipoCera : throw new ArgumentOutOfRangeException(nameof(tipoCera));
+        Ativa = true;
+    }
+
+    public Guid CategoriaId { get; private set; }
+    public string Nome { get; private set; }
+    public string Slug { get; private set; }
+    public string Descricao { get; private set; }
+    public TipoCera TipoCera { get; private set; }
+    public bool Destaque { get; private set; }
+    public bool Ativa { get; private set; }
+
+    /// <summary>Nota média × 100 (ex.: 4,75 = 475), desnormalizada para listagem rápida.</summary>
+    public int NotaMediaCentesimos { get; private set; }
+    public int TotalAvaliacoes { get; private set; }
+
+    public IReadOnlyList<VariacaoVela> Variacoes => _variacoes;
+    public IReadOnlyList<ImagemVela> Imagens => _imagens;
+
+    public void Ativar() => Ativa = true;
+    public void Desativar() => Ativa = false;
+    public void DefinirDestaque(bool destaque) => Destaque = destaque;
+
+    public VariacaoVela AdicionarVariacao(
+        Guid? aromaId, Tamanho tamanho, string sku, int precoCentavos, int estoque,
+        int pesoGramas, int tempoQueimaHoras, int estoqueMinimo = 0)
+    {
+        if (_variacoes.Exists(v => v.AromaId == aromaId && v.Tamanho == tamanho))
+        {
+            throw new InvalidOperationException("Já existe uma variação com este aroma e tamanho.");
+        }
+
+        var variacao = new VariacaoVela(Id, aromaId, tamanho, sku, precoCentavos, estoque,
+            pesoGramas, tempoQueimaHoras, estoqueMinimo);
+        _variacoes.Add(variacao);
+        return variacao;
+    }
+
+    public ImagemVela AdicionarImagem(string url, string textoAlternativo)
+    {
+        var imagem = new ImagemVela(Id, url, textoAlternativo, _imagens.Count);
+        _imagens.Add(imagem);
+        return imagem;
+    }
+}

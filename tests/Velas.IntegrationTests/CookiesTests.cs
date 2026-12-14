@@ -1,10 +1,19 @@
 namespace Velas.IntegrationTests;
 
-public class CookiesTests : IClassFixture<FabricaDaLoja>
+[Collection(ColecaoDoBanco.Nome)]
+public sealed class CookiesTests : IDisposable
 {
     private readonly HttpClient _cliente;
 
-    public CookiesTests(FabricaDaLoja fabrica) => _cliente = fabrica.ClienteHttps();
+    private readonly FabricaDaLoja _fabricaPropria;
+
+    public CookiesTests(BancoDeTeste banco)
+    {
+        _fabricaPropria = new FabricaDaLoja(banco);
+        _cliente = _fabricaPropria.ClienteHttps();
+    }
+
+    public void Dispose() => _fabricaPropria.Dispose();
 
     [Fact]
     public async Task Cookie_antiforgery_e_host_only_seguro_httponly_e_samesite_strict()

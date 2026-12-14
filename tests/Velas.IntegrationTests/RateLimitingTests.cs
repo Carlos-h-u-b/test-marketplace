@@ -2,10 +2,13 @@ using System.Net;
 
 namespace Velas.IntegrationTests;
 
+[Collection(ColecaoDoBanco.Nome)]
 public sealed class RateLimitingTests : IDisposable
 {
-    private readonly FabricaDaLoja _fabrica = new FabricaDaLoja()
-        .ComConfiguracao("Seguranca:LimiteGlobalPorMinuto", "3");
+    private readonly FabricaDaLoja _fabrica;
+
+    public RateLimitingTests(BancoDeTeste banco) =>
+        _fabrica = new FabricaDaLoja(banco).ComConfiguracao("Seguranca:LimiteGlobalPorMinuto", "3");
 
     [Fact]
     public async Task Excesso_de_requisicoes_do_mesmo_cliente_recebe_429()

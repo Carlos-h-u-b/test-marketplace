@@ -1,7 +1,6 @@
 using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.CookiePolicy;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -71,9 +70,8 @@ internal static class ConfiguracaoDeSeguranca
             af.HeaderName = "X-CSRF-TOKEN";
         });
 
-        // Chaves de criptografia de cookies/tokens isoladas por aplicação.
-        // TODO (PR do banco): persistir as chaves no PostgreSQL para sobreviver a reinícios do contêiner.
-        builder.Services.AddDataProtection().SetApplicationName("Velas");
+        // Data Protection (chaves de cookies/tokens) é configurado em ConfiguracaoDoBanco:
+        // as chaves ficam no PostgreSQL para sobreviver a reinícios do contêiner.
 
         // Rate limiting por IP: um limite global e um estrito para rotas sensíveis.
         builder.Services.AddRateLimiter(rl =>

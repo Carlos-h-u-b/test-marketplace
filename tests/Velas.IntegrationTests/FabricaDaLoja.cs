@@ -1,19 +1,26 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Velas.Infrastructure.Dados;
 
 namespace Velas.IntegrationTests;
 
-/// <summary>Sobe a aplicação em memória, no ambiente de produção, para testar a configuração real.</summary>
-public class FabricaDaLoja : WebApplicationFactory<Program>
+/// <summary>Sobe a aplicação em memória, no ambiente de produção, ligada ao PostgreSQL de teste.</summary>
+public sealed class FabricaDaLoja : WebApplicationFactory<Program>
 {
-    private readonly Dictionary<string, string?> _config = new()
-    {
-        ["https_port"] = "443",
-        // Host "de produção" fictício: o HSTS é omitido de propósito para localhost.
-        ["AllowedHosts"] = Host,
-    };
-
     public const string Host = "loja.example";
+
+    private readonly Dictionary<string, string?> _config;
+
+    public FabricaDaLoja(BancoDeTeste banco)
+    {
+        _config = new()
+        {
+            ["https_port"] = "443",
+            // Host "de produção" fictício: o HSTS é omitido de propósito para localhost.
+            ["AllowedHosts"] = Host,
+            [$"ConnectionStrings:{ConfiguracaoDoBanco.NomeDaConexao}"] = banco.ConexaoApp,
+        };
+    }
 
     public FabricaDaLoja ComConfiguracao(string chave, string valor)
     {

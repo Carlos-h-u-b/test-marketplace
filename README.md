@@ -4,7 +4,7 @@ Loja online própria para vender as velas da marca diretamente ao consumidor. **
 
 ## Status
 
-🚧 **Início do desenvolvimento.** A solução .NET 10 e a base de segurança estão prontas; banco, autenticação e as telas da loja vêm nas próximas etapas. A visão do produto está em [docs/visao-e-arquitetura.md](docs/visao-e-arquitetura.md) e as decisões de segurança em [docs/seguranca.md](docs/seguranca.md).
+🚧 **Em desenvolvimento.** A solução .NET 10, a base de segurança e o banco de dados (catálogo) estão prontos; autenticação e as telas da loja vêm nas próximas etapas. A visão do produto está em [docs/visao-e-arquitetura.md](docs/visao-e-arquitetura.md) e as decisões de segurança em [docs/seguranca.md](docs/seguranca.md).
 
 ## O que a loja vai oferecer (MVP)
 
@@ -52,6 +52,8 @@ tests/
   Velas.UnitTests/
   Velas.IntegrationTests/
   Velas.E2ETests/       # Playwright
+deploy/
+  postgres/papeis.sql   # usuários do banco com privilégio mínimo
 docs/
   visao-e-arquitetura.md
   seguranca.md          # decisões e regras de segurança
@@ -61,19 +63,38 @@ Um único projeto web e um único deploy.
 
 ## Como rodar localmente
 
-**Pré-requisitos:** [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) (a versão mínima está em `global.json`) e, opcionalmente, Docker.
+**Pré-requisitos:** [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) (a versão mínima está em `global.json`) e Docker.
+
+**1. Banco de dados local**
 
 ```bash
-dotnet dev-certs https --trust   # certificado HTTPS local (uma vez)
+cp .env.example .env          # depois troque as três senhas (ex.: openssl rand -base64 32)
+docker compose up -d --wait   # PostgreSQL só em 127.0.0.1, já com os usuários velas_app e velas_migrador
+```
+
+**2. Strings de conexão** (ficam fora do repositório, no *user-secrets*; use as senhas do `.env`):
+
+```bash
+dotnet user-secrets --project src/Velas.Web set "ConnectionStrings:Velas" "Host=localhost;Database=velas;Username=velas_app;Password=<VELAS_SENHA_APP>"
+dotnet user-secrets --project src/Velas.Web set "ConnectionStrings:VelasMigracoes" "Host=localhost;Database=velas;Username=velas_migrador;Password=<VELAS_SENHA_MIGRADOR>"
+```
+
+**3. Migrações e execução**
+
+```bash
+dotnet run --project src/Velas.Web -- migrar   # cria/atualiza as tabelas com o usuário migrador
+dotnet dev-certs https --trust                 # certificado HTTPS local (uma vez)
 dotnet run --project src/Velas.Web
 ```
 
-A loja abre em `https://localhost:7221`. O site funciona **apenas em HTTPS**, inclusive localmente, porque os cookies de segurança exigem conexão segura.
+A loja abre em `https://localhost:7221`. O site funciona **apenas em HTTPS**, inclusive localmente, porque os cookies de segurança exigem conexão segura. `https://localhost:7221/health/pronto` confirma a conexão com o banco.
+
+**Nova migração** (depois de alterar entidades): `dotnet tool restore` e `dotnet ef migrations add <Nome> -p src/Velas.Infrastructure -s src/Velas.Infrastructure -o Dados/Migracoes`.
 
 **Testes:**
 
 ```bash
-dotnet test
+dotnet test   # os testes de integração sobem um PostgreSQL temporário via Docker (Testcontainers)
 ```
 
 **Segredos:** nunca coloque senhas ou chaves em `appsettings.json`. Em desenvolvimento use `dotnet user-secrets --project src/Velas.Web set "Chave" "valor"`; em produção, variáveis de ambiente. Detalhes em [docs/seguranca.md](docs/seguranca.md).
@@ -83,12 +104,12 @@ dotnet test
 ```bash
 docker build -t velas-web .
 docker run --rm -p 8080:8080 --read-only --cap-drop ALL --security-opt no-new-privileges \
-  -e AllowedHosts=localhost velas-web
+  -e AllowedHosts=localhost -e ConnectionStrings__Velas="..." velas-web
 ```
 
 O contêiner escuta HTTP na porta 8080 e espera estar atrás de um proxy que termina o TLS (configurado em `Seguranca:RedesDeProxiesConfiaveis`). Sem isso, ele redireciona tudo para HTTPS.
 
-> ⏳ Banco de dados (PostgreSQL + migrações) e criação do primeiro administrador entram nas próximas etapas.
+> ⏳ A criação do primeiro administrador entra junto com a autenticação.
 
 ## Roteiro
 
