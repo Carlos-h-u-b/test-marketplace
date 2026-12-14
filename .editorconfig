@@ -1,0 +1,17 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{cs,razor}]
+indent_size = 4
+
+[*.{json,yml,yaml,props,csproj,slnx,xml}]
+indent_size = 2
+
+# Testes usam nomes descritivos com sublinhado (Quando_x_entao_y).
+[tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none

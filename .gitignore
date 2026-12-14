@@ -1,0 +1,22 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+TestResults/
+*.trx
+coverage*/
+
+## Segredos: nunca commitar (use dotnet user-secrets ou variáveis de ambiente)
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+**/secrets*.json
+*.pfx
+*.p12
+*.pem
+*.key
