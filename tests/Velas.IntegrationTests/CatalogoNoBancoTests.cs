@@ -81,7 +81,7 @@ public sealed class CatalogoNoBancoTests
     private VelasDbContext NovoContexto()
     {
         var opcoes = new DbContextOptionsBuilder<VelasDbContext>();
-        ConfiguracaoDoBanco.Configurar(opcoes, _banco.ConexaoApp);
+        ConfiguracaoDoBanco.ConfigurarAvulso(opcoes, _banco.ConexaoApp);
         return new VelasDbContext(opcoes.Options);
     }
 

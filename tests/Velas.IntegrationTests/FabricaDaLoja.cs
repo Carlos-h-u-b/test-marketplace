@@ -22,6 +22,8 @@ public sealed class FabricaDaLoja : WebApplicationFactory<Program>
         };
     }
 
+    public string Ambiente { get; init; } = "Production";
+
     public FabricaDaLoja ComConfiguracao(string chave, string valor)
     {
         _config[chave] = valor;
@@ -30,7 +32,7 @@ public sealed class FabricaDaLoja : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Production");
+        builder.UseEnvironment(Ambiente);
         foreach (var (chave, valor) in _config)
         {
             builder.UseSetting(chave, valor);

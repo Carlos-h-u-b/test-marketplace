@@ -85,8 +85,10 @@ internal static class ConfiguracaoDeSeguranca
                     SegmentsPerWindow = 6,
                     QueueLimit = 0,
                 }));
-            rl.AddPolicy(PoliticasDeLimite.Sensivel, ctx =>
-                RateLimitPartition.GetFixedWindowLimiter(ChaveDoCliente(ctx), _ => new FixedWindowRateLimiterOptions
+            // Conta só envios (POST): abrir a página de login não gasta tentativas.
+            rl.AddPolicy(PoliticasDeLimite.Sensivel, ctx => !HttpMethods.IsPost(ctx.Request.Method)
+                ? RateLimitPartition.GetNoLimiter("leitura")
+                : RateLimitPartition.GetFixedWindowLimiter(ChaveDoCliente(ctx), _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = opcoes.LimiteSensivelPorMinuto,
                     Window = TimeSpan.FromMinutes(1),
@@ -108,7 +110,7 @@ internal static class ConfiguracaoDeSeguranca
 
     /// <summary>
     /// Pipeline de segurança. A ordem importa: proxy → erros → HSTS/HTTPS → cabeçalhos →
-    /// cookies → roteamento → rate limit. Autenticação/autorização entram depois do rate limit.
+    /// cookies → roteamento → rate limit → autenticação → autorização.
     /// </summary>
     public static WebApplication UsarSeguranca(this WebApplication app)
     {
@@ -126,6 +128,8 @@ internal static class ConfiguracaoDeSeguranca
         app.UseCookiePolicy();
         app.UseRouting();
         app.UseRateLimiter();
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         return app;
     }

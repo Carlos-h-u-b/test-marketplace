@@ -16,7 +16,7 @@ public static class Migrador
     {
         var conexao = ConexaoSegura.Preparar(configuracao.GetConnectionString(NomeDaConexao), exigirTls, NomeDaConexao);
         var opcoes = new DbContextOptionsBuilder<VelasDbContext>();
-        ConfiguracaoDoBanco.Configurar(opcoes, conexao);
+        ConfiguracaoDoBanco.ConfigurarAvulso(opcoes, conexao);
 
         await using var contexto = new VelasDbContext(opcoes.Options);
         await contexto.Database.MigrateAsync(ct);

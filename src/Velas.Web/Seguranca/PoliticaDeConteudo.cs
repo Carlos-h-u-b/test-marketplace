@@ -11,7 +11,7 @@ namespace Velas.Web.Seguranca;
 /// </remarks>
 internal static class PoliticaDeConteudo
 {
-    public static string Montar(bool desenvolvimento)
+    public static string Montar(bool desenvolvimento, IReadOnlyCollection<string>? destinosDeFormulario = null)
     {
         var diretivas = new List<string>
         {
@@ -26,7 +26,11 @@ internal static class PoliticaDeConteudo
                 : "connect-src 'self'",
             "object-src 'none'",
             "base-uri 'self'",
-            "form-action 'self'",
+            // Formulários só enviam para a própria loja; o login externo precisa redirecionar ao provedor
+            // (navegadores aplicam form-action também aos redirecionamentos depois do POST).
+            destinosDeFormulario is { Count: > 0 }
+                ? "form-action 'self' " + string.Join(' ', destinosDeFormulario)
+                : "form-action 'self'",
             "frame-ancestors 'none'",
             "frame-src 'none'",
             "manifest-src 'self'",

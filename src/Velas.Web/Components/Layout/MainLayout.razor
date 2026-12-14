@@ -1,7 +1,25 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager NavigationManager
 
 <header class="topo">
     <a class="marca" href="">Loja de Velas</a>
+    <nav class="conta">
+        <AuthorizeView>
+            <Authorized>
+                <a href="Account/Manage">Minha conta</a>
+                <form action="Account/Logout" method="post" class="em-linha">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="ReturnUrl" value="@urlAtual" />
+                    <button type="submit" class="link">Sair</button>
+                </form>
+            </Authorized>
+            <NotAuthorized>
+                <a href="Account/Login">Entrar</a>
+                <a href="Account/Register">Criar conta</a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </nav>
 </header>
 
 <main class="conteudo">
@@ -13,3 +31,21 @@
     <a href="." class="reload">Recarregar</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private string? urlAtual;
+
+    protected override void OnInitialized()
+    {
+        urlAtual = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += AoMudarDePagina;
+    }
+
+    private void AoMudarDePagina(object? sender, LocationChangedEventArgs e)
+    {
+        urlAtual = NavigationManager.ToBaseRelativePath(e.Location);
+        StateHasChanged();
+    }
+
+    public void Dispose() => NavigationManager.LocationChanged -= AoMudarDePagina;
+}

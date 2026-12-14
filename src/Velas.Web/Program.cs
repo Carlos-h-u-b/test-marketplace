@@ -17,6 +17,7 @@ if (args.Contains("migrar", StringComparer.Ordinal))
 
 builder.AdicionarSeguranca();
 builder.Services.AdicionarBanco(builder.Configuration, exigirTlsNoBanco);
+builder.AdicionarIdentidade();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents(circuito =>
@@ -28,10 +29,32 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+// "dotnet Velas.Web.dll promover-admin email@exemplo.com": dá o papel ADMIN a uma conta já confirmada.
+if (args is ["promover-admin", var emailDoAdmin, ..])
+{
+    Environment.ExitCode = await AdministradorInicial.PromoverAsync(app.Services, emailDoAdmin, Console.Out);
+    return;
+}
+
 app.UsarSeguranca();
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseAntiforgery();
+// Qualquer POST com token antiforgery inválido para aqui com 400, antes de chegar a um endpoint.
+app.Use(async (contexto, proximo) =>
+{
+    if (contexto.Features.Get<Microsoft.AspNetCore.Antiforgery.IAntiforgeryValidationFeature>() is { IsValid: false })
+    {
+        // Sem reexecutar a página de erro: ela voltaria a ler o formulário com o token inválido.
+        if (contexto.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>() is { } paginasDeStatus)
+        {
+            paginasDeStatus.Enabled = false;
+        }
+        contexto.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+    await proximo(contexto);
+});
 
 app.MapStaticAssets();
 // /health: o processo está vivo (não toca no banco). /health/pronto: consegue falar com o banco.
@@ -40,6 +63,9 @@ app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }
 app.MapHealthChecks("/health/pronto", new HealthCheckOptions { Predicate = c => c.Tags.Contains("pronto") }).DisableRateLimiting();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+
+// Endpoints extras das telas de conta (logout, login externo, passkeys, download de dados pessoais).
+app.MapAdditionalIdentityEndpoints();
 
 await app.RunAsync();
 
