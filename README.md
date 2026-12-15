@@ -127,6 +127,8 @@ docker run --rm -p 8080:8080 --read-only --cap-drop ALL --security-opt no-new-pr
 
 O contêiner escuta HTTP na porta 8080 e espera estar atrás de um proxy que termina o TLS (configurado em `Seguranca:RedesDeProxiesConfiaveis`). Sem isso, ele redireciona tudo para HTTPS.
 
+**Produção (VPS):** Caddy + loja + serviço de imagens + PostgreSQL + backup com Docker Compose, em `deploy/producao/`. Passo a passo em [docs/implantacao.md](docs/implantacao.md).
+
 **Primeiro administrador:** crie uma conta em `/Account/Register` (em desenvolvimento o link de confirmação aparece na tela), depois rode
 
 ```bash

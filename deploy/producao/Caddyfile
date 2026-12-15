@@ -1,0 +1,46 @@
+# Caddy: HTTPS automático (Let's Encrypt), HTTP/3 e proxy para a loja e as fotos.
+# Endereços vêm do .env (ENDERECO_LOJA, ENDERECO_FOTOS). Ver docs/implantacao.md.
+{
+	email {$EMAIL_ACME}
+	# Perfil "shortlived" (certificados de ~6 dias, renovados sozinhos): é o que o Let's Encrypt
+	# exige para certificado de endereço IP, usado enquanto a loja não tem domínio.
+	cert_issuer acme {
+		profile shortlived
+	}
+	# Caddy é a borda: não confia em X-Forwarded-* recebidos da internet.
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+(comum) {
+	header {
+		-Server
+		-Via
+	}
+	# A API interna do serviço de imagens nunca passa pelo Caddy.
+	@interno path /interno /interno/*
+	respond @interno 404
+}
+
+# Loja. Sem domínio, as fotos ficam em /img no mesmo endereço (ENDERECO_PUBLICO_FOTOS=https://<ip>/img).
+{$ENDERECO_LOJA} {
+	import comum
+	encode zstd gzip
+
+	handle_path /img/* {
+		reverse_proxy imagens:8080
+	}
+
+	handle {
+		reverse_proxy loja:8080
+	}
+}
+
+# Fotos em subdomínio próprio (ex.: img.minhaloja.com.br), quando houver domínio.
+# Sem ENDERECO_FOTOS, o compose usa um endereço interno (porta não publicada) e este bloco fica sem uso.
+{$ENDERECO_FOTOS} {
+	import comum
+	encode zstd gzip
+	reverse_proxy imagens:8080
+}

@@ -130,6 +130,24 @@ Testes em `tests/Velas.Imagens.Tests` (41, incluindo o validador): envio e entre
 
 Se `Imagens__EnderecoInterno`, `Imagens__EnderecoPublico` ou `Imagens__Segredo` faltarem, o envio fica desligado e o resto do painel funciona normalmente.
 
+## 2.6 Implantação (VPS)
+
+Arquivos em `deploy/producao/`; passo a passo em [implantacao.md](implantacao.md).
+
+| Ameaça | Controle | Onde |
+|---|---|---|
+| Serviços internos expostos | Só o Caddy publica portas (80/443). Banco e serviço de imagens ficam em redes Docker `internal` (sem rota para a internet, nem de saída). A API interna das fotos escuta **só** no endereço da rede `interna`, então nem o Caddy chega a ela | `compose.yaml` |
+| Tráfego sem criptografia | HTTPS automático (Let's Encrypt; certificado de IP enquanto não há domínio), HTTP redirecionado, HTTP/3; a loja exige HTTPS e envia HSTS | `Caddyfile` |
+| Cabeçalho `X-Forwarded-For` forjado | O Caddy não confia em cabeçalhos vindos da internet; a loja e o serviço de imagens só aceitam esses cabeçalhos das sub-redes fixas do Caddy | `Caddyfile`, `compose.yaml` |
+| Contêiner comprometido | Todos com sistema de arquivos só leitura, `cap_drop: ALL` (o PostgreSQL recebe só as capacidades que precisa para iniciar), `no-new-privileges`, limites de memória/CPU/processos, logs com tamanho máximo | `compose.yaml` |
+| Senha do migrador exposta | Só o contêiner `ferramentas` (que roda `migrar` e sai) recebe essa senha; a loja usa `velas_app` | `compose.yaml` |
+| Conexão com o banco sem TLS | O banco não sai da rede Docker interna do próprio servidor (host `postgres`, aceito como local por `ConexaoSegura`); o tráfego nunca passa pela rede da VPS. Se o banco for movido para outro servidor, `SSL Mode=VerifyFull` volta a ser obrigatório | `compose.yaml`, `ConexaoSegura.cs` |
+| Segredos | Só no `.env` do servidor (`chmod 600`, ignorado pelo git), gerados com `openssl rand` | `.env.example` |
+| Perda de dados | Backup diário criptografado (restic) do banco e das fotos originais, retenção 7/4/6, verificação parcial a cada backup e teste de restauração mensal num PostgreSQL descartável sem rede | `backup.sh`, `restaurar-teste.sh` |
+| Primeiro administrador sem e-mail configurado | `promover-admin <email> --confirmar-email`: só quem tem acesso ao servidor consegue usar | `AdministradorInicial.cs` |
+
+**Pendências conhecidas:** cópia do backup fora da VPS; provedor de e-mail (até lá, cadastro e redefinição de senha não funcionam em produção, de propósito); chaves do Data Protection criptografadas em repouso.
+
 ## 3. Cadeia de build e dependências
 
 | Controle | Onde |
@@ -207,7 +225,7 @@ Estas regras valem para todo código novo e são checadas na revisão de PR.
 - [ ] Primeiro administrador: cadastrar-se no site, confirmar o e-mail, rodar `dotnet Velas.Web.dll promover-admin <email>` e ativar 2FA em Minha conta.
 - [ ] Login com Google: `Autenticacao__Google__ClientId` e `Autenticacao__Google__ClientSecret` como segredos; no Google Cloud, só a URL de retorno `https://<domínio>/signin-google`.
 - [ ] Usuários do banco criados com `deploy/postgres/papeis.sql`, senhas longas e aleatórias, diferentes entre si.
-- [ ] `ConnectionStrings__Velas` (usuário `velas_app`) na aplicação e `ConnectionStrings__VelasMigracoes` (usuário `velas_migrador`) **só** no passo de deploy que roda `migrar`; ambas com `SSL Mode=VerifyFull`.
+- [ ] `ConnectionStrings__Velas` (usuário `velas_app`) na aplicação e `ConnectionStrings__VelasMigracoes` (usuário `velas_migrador`) **só** no passo de deploy que roda `migrar`; com `SSL Mode=VerifyFull` se o banco estiver em outro servidor (na VPS com `deploy/producao/compose.yaml` ele fica na rede Docker interna, seção 2.6).
 - [ ] Chaves do Data Protection protegidas em repouso (Key Vault ou certificado).
 - [ ] Banco sem acesso público pela internet (rede privada ou firewall liberando só a aplicação) e backups criptografados.
 - [ ] Contêiner com `--read-only --cap-drop ALL --security-opt no-new-privileges`.
