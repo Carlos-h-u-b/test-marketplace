@@ -23,6 +23,12 @@
           "Microsoft.EntityFrameworkCore.Relational": "10.0.16"
         }
       },
+      "MudBlazor": {
+        "type": "Direct",
+        "requested": "[9.15.0, )",
+        "resolved": "9.15.0",
+        "contentHash": "deUniKGLhJYGtR+atp9iL4ZG9oJU8q8pmg92cvY5gDMRBQWWa+uIYbyQN2bGgzdriN1uYv46o7UY1h6XuplJkg=="
+      },
       "Microsoft.EntityFrameworkCore.Abstractions": {
         "type": "Transitive",
         "resolved": "10.0.16",

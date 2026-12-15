@@ -78,6 +78,26 @@ Testes em `LoginTests.cs`, `CadastroTests.cs` e `PainelAdminTests.cs` preenchem 
 
 > **Pendente:** as telas de conta ainda estão em inglês (texto do template) e serão traduzidas junto com o visual da loja. O envio real de e-mails (confirmação, redefinição de senha) entra com o provedor de e-mail.
 
+## 2.3 Painel administrativo: catálogo (PR 4)
+
+O painel usa **MudBlazor** com Blazor Server interativo. Só as páginas `/admin` são interativas e carregam o MudBlazor; a loja e as telas de conta continuam páginas estáticas.
+
+| Ameaça | Controle | Onde |
+|---|---|---|
+| Acesso ao painel sem ser admin | Política `admin` (papel ADMIN + 2FA) em **todas** as páginas da pasta `Pages/Admin` via `_Imports.razor`. Antes de cada alteração a política é conferida de novo | `Pages/Admin/_Imports.razor`, `Pages/Admin/PaginaAdmin.cs` |
+| Admin rebaixado ou senha trocada com o painel aberto | A tela interativa revalida a sessão **a cada minuto**: security stamp, conta existente e papel ADMIN. Se falhar, o painel perde o acesso na hora | `Account/IdentityRevalidatingAuthenticationStateProvider.cs` |
+| CSP mais fraca por causa do MudBlazor | O MudBlazor posiciona menus e diálogos com `style` inline. `style-src 'unsafe-inline'` vale **só para `/admin`**, que já exige admin com 2FA. **Scripts inline e `eval` continuam proibidos em todo o site.** A loja pública mantém a CSP rígida e nem carrega o CSS/JS do MudBlazor. Fontes do Google não são usadas | `CabecalhosDeSegurancaMiddleware.cs`, `PoliticaDeConteudo.cs`, `App.razor` |
+| Páginas do painel ou da conta guardadas em cache (computador compartilhado, proxy, CDN) | `Cache-Control: no-store` e `X-Robots-Tag: noindex` em `/admin` e `/Account` | `CabecalhosDeSegurancaMiddleware.cs` |
+| Alteração sem rastro / negar autoria | Toda alteração grava em `loja.auditoria` quem fez, quando, o quê e os valores principais (nome, preço, estoque), **na mesma transação** da alteração | `Catalogo/ServicoDeCatalogoAdmin.cs` |
+| Invasor apagando o rastro | O usuário do banco da aplicação **não pode** `UPDATE`, `DELETE` nem `TRUNCATE` na auditoria, só inserir e ler | migração `PainelCatalogo` |
+| Vazamento de detalhes internos em erros | Erros de banco (duplicado, em uso, valor inválido, edição simultânea) viram mensagens fixas escritas por nós; nunca texto do PostgreSQL | `ServicoDeCatalogoAdmin.Executar` |
+| Valores absurdos (preço, estoque) | Validação no formulário, no domínio (preço entre R$ 0,01 e R$ 100.000) e `CHECK` no banco | `Domain/Comum/Dinheiro.cs`, entidades, migrações |
+| Vela à venda sem preço | Domínio recusa ativar vela sem nenhuma variação | `Domain/Catalogo/Vela.cs` |
+| Edição simultânea sobrescrevendo outra | Controle de concorrência (`xmin`): a segunda gravação é recusada com aviso | `CatalogoConfiguracoes.cs` |
+| Dependência nova com falha conhecida | O MudBlazor pede `Microsoft.AspNetCore.Components` 10.0.1, que puxa `Microsoft.Extensions.Validation` com falha alta (GHSA-rqwp-67g9-2w53). As dependências transitivas foram fixadas na 10.0.16 | `Directory.Packages.props` |
+
+Testes: `ServicoDeCatalogoAdminTests.cs` (cadastro completo com auditoria, mensagens sem detalhes internos, categoria em uso não exclui), `PrivilegiosDoBancoTests.cs` (aplicação não altera nem apaga a auditoria), `PainelAdminTests.cs` (todas as páginas do painel exigem admin, `no-store`, CSP do painel diferente da CSP da loja). O fluxo completo pelo navegador foi conferido com Playwright, sem violações de CSP no console.
+
 ## 3. Cadeia de build e dependências
 
 | Controle | Onde |

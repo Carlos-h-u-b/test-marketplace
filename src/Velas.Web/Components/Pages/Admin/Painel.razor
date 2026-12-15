@@ -1,35 +1,48 @@
 @page "/admin"
-@inject IServicoDeCatalogoAdmin Catalogo
 
 <PageTitle>Painel da loja</PageTitle>
 
-<h1>Painel da loja</h1>
+<MudText Typo="Typo.h4" GutterBottom="true">Painel da loja</MudText>
 
-@if (resumo is not null)
+@if (resumo is null)
 {
-    <p>Velas à venda: <strong>@resumo.VelasAtivas</strong> · Desativadas: @resumo.VelasInativas</p>
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudGrid Class="mb-4">
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.subtitle2">Velas à venda</MudText>
+                <MudText Typo="Typo.h4">@resumo.VelasAtivas</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.subtitle2">Desativadas</MudText>
+                <MudText Typo="Typo.h4">@resumo.VelasInativas</MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
 
-    <h2>Estoque baixo</h2>
+    <MudText Typo="Typo.h6" GutterBottom="true">Estoque baixo</MudText>
     @if (resumo.EstoqueBaixo.Count == 0)
     {
-        <p>Nenhuma variação com estoque baixo.</p>
+        <MudAlert Severity="Severity.Success" Dense="true">Nenhuma variação com estoque baixo.</MudAlert>
     }
     else
     {
-        <table class="tabela">
-            <thead><tr><th>Vela</th><th>SKU</th><th>Disponível</th><th>Mínimo</th></tr></thead>
-            <tbody>
-                @foreach (var item in resumo.EstoqueBaixo)
-                {
-                    <tr>
-                        <td><a href="admin/velas/@item.VelaId">@item.Vela</a></td>
-                        <td>@item.Sku</td>
-                        <td>@item.Disponivel</td>
-                        <td>@item.Minimo</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+        <MudTable Items="resumo.EstoqueBaixo" Dense="true" Hover="true" Outlined="true" Elevation="0">
+            <HeaderContent>
+                <MudTh>Vela</MudTh><MudTh>SKU</MudTh><MudTh>Disponível</MudTh><MudTh>Mínimo</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Vela"><MudLink Href="@($"admin/velas/{context.VelaId}")">@context.Vela</MudLink></MudTd>
+                <MudTd DataLabel="SKU">@context.Sku</MudTd>
+                <MudTd DataLabel="Disponível">@context.Disponivel</MudTd>
+                <MudTd DataLabel="Mínimo">@context.Minimo</MudTd>
+            </RowTemplate>
+        </MudTable>
     }
 }
 

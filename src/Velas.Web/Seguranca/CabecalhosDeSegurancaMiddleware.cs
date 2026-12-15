@@ -7,12 +7,14 @@ internal sealed class CabecalhosDeSegurancaMiddleware
 {
     private readonly RequestDelegate _proximo;
     private readonly string _csp;
+    private readonly string _cspDoPainel;
 
     public CabecalhosDeSegurancaMiddleware(RequestDelegate proximo, IWebHostEnvironment ambiente, IConfiguration configuracao)
     {
         _proximo = proximo;
         string[] destinos = ConfiguracaoDeIdentidade.GoogleConfigurado(configuracao) ? ["https://accounts.google.com"] : [];
         _csp = PoliticaDeConteudo.Montar(ambiente.IsDevelopment(), destinos);
+        _cspDoPainel = PoliticaDeConteudo.Montar(ambiente.IsDevelopment(), destinos, estilosInline: true);
     }
 
     public Task InvokeAsync(HttpContext contexto)
@@ -20,7 +22,7 @@ internal sealed class CabecalhosDeSegurancaMiddleware
         contexto.Response.OnStarting(() =>
         {
             var h = contexto.Response.Headers;
-            h.ContentSecurityPolicy = _csp;
+            h.ContentSecurityPolicy = Painel(contexto.Request.Path) ? _cspDoPainel : _csp;
             // Impede que o navegador "adivinhe" o tipo do conteúdo (MIME sniffing).
             h.XContentTypeOptions = "nosniff";
             // Redundante com frame-ancestors, mas cobre navegadores antigos (clickjacking).
@@ -48,6 +50,9 @@ internal sealed class CabecalhosDeSegurancaMiddleware
 
         return _proximo(contexto);
     }
+
+    internal static bool Painel(PathString caminho) =>
+        caminho.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase);
 
     internal static bool AreaPrivada(PathString caminho) =>
         caminho.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase) ||

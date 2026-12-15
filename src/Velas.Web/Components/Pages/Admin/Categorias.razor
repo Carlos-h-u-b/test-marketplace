@@ -1,71 +1,82 @@
 @page "/admin/categorias"
-@inject IServicoDeCatalogoAdmin Catalogo
 
 <PageTitle>Categorias</PageTitle>
 
-<h1>Categorias</h1>
-<Mensagens Sucesso="@Sucesso" Erro="@Erro" />
+<MudText Typo="Typo.h4" GutterBottom="true">Categorias</MudText>
 
-<form method="post" @formname="excluir-categoria" @onsubmit="Excluir">
-    <AntiforgeryToken />
-    <table class="tabela">
-        <thead><tr><th>Nome</th><th>Endereço</th><th>Ordem</th><th>Velas</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var c in categorias)
+<MudTable Items="categorias" Dense="true" Hover="true" Outlined="true" Elevation="0" Class="mb-6">
+    <HeaderContent>
+        <MudTh>Nome</MudTh><MudTh>Endereço</MudTh><MudTh>Ordem</MudTh><MudTh>Velas</MudTh><MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Nome">@context.Nome</MudTd>
+        <MudTd DataLabel="Endereço">@context.Slug</MudTd>
+        <MudTd DataLabel="Ordem">@context.Ordem</MudTd>
+        <MudTd DataLabel="Velas">@context.TotalVelas</MudTd>
+        <MudTd>
+            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Editar" OnClick="() => Editar(context)" />
+            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="Excluir" Disabled="@(context.TotalVelas > 0)" OnClick="() => Excluir(context)" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText>Nenhuma categoria cadastrada.</MudText></NoRecordsContent>
+</MudTable>
+
+<MudPaper Outlined="true" Class="pa-4 admin-formulario">
+    <MudText Typo="Typo.h6">@(editandoId is null ? "Nova categoria" : "Editar categoria")</MudText>
+    <EditForm Model="form" OnValidSubmit="Salvar">
+        <DataAnnotationsValidator />
+        <MudTextField @bind-Value="form.Nome" For="() => form.Nome" Label="Nome" MaxLength="Limites.Nome" />
+        <MudTextField @bind-Value="form.Slug" For="() => form.Slug" Label="Endereço (opcional)" HelperText="Gerado a partir do nome se ficar vazio." MaxLength="Limites.Slug" />
+        <MudNumericField @bind-Value="form.Ordem" For="() => form.Ordem" Label="Ordem na vitrine" Min="0" Max="1000" />
+        <div class="mt-4 d-flex gap-2">
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="Ocupado">Salvar</MudButton>
+            @if (editandoId is not null)
             {
-                <tr>
-                    <td><a href="admin/categorias/@c.Id">@c.Nome</a></td>
-                    <td>@c.Slug</td>
-                    <td>@c.Ordem</td>
-                    <td>@c.TotalVelas</td>
-                    <td><button type="submit" name="ExcluirId" value="@c.Id" class="link">Excluir</button></td>
-                </tr>
+                <MudButton Variant="Variant.Text" OnClick="Limpar">Cancelar</MudButton>
             }
-        </tbody>
-    </table>
-</form>
-
-<h2>Nova categoria</h2>
-<EditForm Model="Nova" FormName="nova-categoria" OnValidSubmit="Criar" method="post">
-    <DataAnnotationsValidator />
-    <ValidationSummary />
-    <label>Nome <InputText @bind-Value="Nova.Nome" /></label>
-    <label>Endereço (opcional, gerado a partir do nome) <InputText @bind-Value="Nova.Slug" /></label>
-    <label>Ordem <InputNumber @bind-Value="Nova.Ordem" /></label>
-    <button type="submit">Criar</button>
-</EditForm>
+        </div>
+    </EditForm>
+</MudPaper>
 
 @code {
     private IReadOnlyList<CategoriaItem> categorias = [];
+    private CategoriaForm form = new();
+    private Guid? editandoId;
 
-    [SupplyParameterFromForm(FormName = "nova-categoria")]
-    private CategoriaForm Nova { get; set; } = default!;
+    protected override async Task OnInitializedAsync() => categorias = await Catalogo.CategoriasAsync();
 
-    [SupplyParameterFromForm(FormName = "excluir-categoria")]
-    private Guid? ExcluirId { get; set; }
-
-    protected override async Task OnInitializedAsync()
+    private void Editar(CategoriaItem c)
     {
-        Nova ??= new();
-        categorias = await Catalogo.CategoriasAsync();
+        editandoId = c.Id;
+        form = new() { Nome = c.Nome, Slug = c.Slug, Ordem = c.Ordem };
     }
 
-    private async Task Criar()
+    private void Limpar()
     {
-        Tratar(await Catalogo.SalvarCategoriaAsync(AdminId, null, Nova.Nome, Nova.Slug, Nova.Ordem), "admin/categorias");
-        categorias = await Catalogo.CategoriasAsync();
+        editandoId = null;
+        form = new();
     }
 
-    private async Task Excluir()
+    private async Task Salvar()
     {
-        if (ExcluirId is { } id)
+        var r = await Alterar(admin => Catalogo.SalvarCategoriaAsync(admin, editandoId, form.Nome, form.Slug, form.Ordem));
+        if (r.Sucesso)
         {
-            Tratar(await Catalogo.ExcluirCategoriaAsync(AdminId, id), "admin/categorias", 2);
+            Limpar();
             categorias = await Catalogo.CategoriasAsync();
         }
     }
 
-    public sealed class CategoriaForm
+    private async Task Excluir(CategoriaItem c)
+    {
+        if (await Confirmar("Excluir categoria", $"Excluir a categoria \"{c.Nome}\"?") == true &&
+            (await Alterar(admin => Catalogo.ExcluirCategoriaAsync(admin, c.Id), "Categoria excluída.")).Sucesso)
+        {
+            categorias = await Catalogo.CategoriasAsync();
+        }
+    }
+
+    private sealed class CategoriaForm
     {
         [Required(ErrorMessage = "Informe o nome."), StringLength(Limites.Nome)]
         public string Nome { get; set; } = "";

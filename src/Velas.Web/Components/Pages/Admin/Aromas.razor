@@ -1,69 +1,80 @@
 @page "/admin/aromas"
-@inject IServicoDeCatalogoAdmin Catalogo
 
 <PageTitle>Aromas</PageTitle>
 
-<h1>Aromas</h1>
-<Mensagens Sucesso="@Sucesso" Erro="@Erro" />
+<MudText Typo="Typo.h4" GutterBottom="true">Aromas</MudText>
 
-<form method="post" @formname="excluir-aroma" @onsubmit="Excluir">
-    <AntiforgeryToken />
-    <table class="tabela">
-        <thead><tr><th>Nome</th><th>Família</th><th>Variações</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var a in aromas)
+<MudTable Items="aromas" Dense="true" Hover="true" Outlined="true" Elevation="0" Class="mb-6">
+    <HeaderContent>
+        <MudTh>Nome</MudTh><MudTh>Família</MudTh><MudTh>Variações</MudTh><MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Nome">@context.Nome</MudTd>
+        <MudTd DataLabel="Família">@context.Familia</MudTd>
+        <MudTd DataLabel="Variações">@context.TotalVariacoes</MudTd>
+        <MudTd>
+            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Editar" OnClick="() => Editar(context)" />
+            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="Excluir" Disabled="@(context.TotalVariacoes > 0)" OnClick="() => Excluir(context)" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText>Nenhum aroma cadastrado.</MudText></NoRecordsContent>
+</MudTable>
+
+<MudPaper Outlined="true" Class="pa-4 admin-formulario">
+    <MudText Typo="Typo.h6">@(editandoId is null ? "Novo aroma" : "Editar aroma")</MudText>
+    <EditForm Model="form" OnValidSubmit="Salvar">
+        <DataAnnotationsValidator />
+        <MudTextField @bind-Value="form.Nome" For="() => form.Nome" Label="Nome" MaxLength="Limites.Nome" />
+        <MudTextField @bind-Value="form.Familia" For="() => form.Familia" Label="Família" HelperText="Ex.: floral, cítrico, amadeirado." MaxLength="Limites.Nome" />
+        <div class="mt-4 d-flex gap-2">
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="Ocupado">Salvar</MudButton>
+            @if (editandoId is not null)
             {
-                <tr>
-                    <td><a href="admin/aromas/@a.Id">@a.Nome</a></td>
-                    <td>@a.Familia</td>
-                    <td>@a.TotalVariacoes</td>
-                    <td><button type="submit" name="ExcluirId" value="@a.Id" class="link">Excluir</button></td>
-                </tr>
+                <MudButton Variant="Variant.Text" OnClick="Limpar">Cancelar</MudButton>
             }
-        </tbody>
-    </table>
-</form>
-
-<h2>Novo aroma</h2>
-<EditForm Model="Novo" FormName="novo-aroma" OnValidSubmit="Criar" method="post">
-    <DataAnnotationsValidator />
-    <ValidationSummary />
-    <label>Nome <InputText @bind-Value="Novo.Nome" /></label>
-    <label>Família (ex.: floral, cítrico, amadeirado) <InputText @bind-Value="Novo.Familia" /></label>
-    <button type="submit">Criar</button>
-</EditForm>
+        </div>
+    </EditForm>
+</MudPaper>
 
 @code {
     private IReadOnlyList<AromaItem> aromas = [];
+    private AromaForm form = new();
+    private Guid? editandoId;
 
-    [SupplyParameterFromForm(FormName = "novo-aroma")]
-    private AromaForm Novo { get; set; } = default!;
+    protected override async Task OnInitializedAsync() => aromas = await Catalogo.AromasAsync();
 
-    [SupplyParameterFromForm(FormName = "excluir-aroma")]
-    private Guid? ExcluirId { get; set; }
-
-    protected override async Task OnInitializedAsync()
+    private void Editar(AromaItem a)
     {
-        Novo ??= new();
-        aromas = await Catalogo.AromasAsync();
+        editandoId = a.Id;
+        form = new() { Nome = a.Nome, Familia = a.Familia };
     }
 
-    private async Task Criar()
+    private void Limpar()
     {
-        Tratar(await Catalogo.SalvarAromaAsync(AdminId, null, Novo.Nome, Novo.Familia), "admin/aromas");
-        aromas = await Catalogo.AromasAsync();
+        editandoId = null;
+        form = new();
     }
 
-    private async Task Excluir()
+    private async Task Salvar()
     {
-        if (ExcluirId is { } id)
+        var r = await Alterar(admin => Catalogo.SalvarAromaAsync(admin, editandoId, form.Nome, form.Familia));
+        if (r.Sucesso)
         {
-            Tratar(await Catalogo.ExcluirAromaAsync(AdminId, id), "admin/aromas", 2);
+            Limpar();
             aromas = await Catalogo.AromasAsync();
         }
     }
 
-    public sealed class AromaForm
+    private async Task Excluir(AromaItem a)
+    {
+        if (await Confirmar("Excluir aroma", $"Excluir o aroma \"{a.Nome}\"?") == true &&
+            (await Alterar(admin => Catalogo.ExcluirAromaAsync(admin, a.Id), "Aroma excluído.")).Sucesso)
+        {
+            aromas = await Catalogo.AromasAsync();
+        }
+    }
+
+    private sealed class AromaForm
     {
         [Required(ErrorMessage = "Informe o nome."), StringLength(Limites.Nome)]
         public string Nome { get; set; } = "";

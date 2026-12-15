@@ -1,0 +1,68 @@
+@inherits ComponentBase
+
+<MudDialog>
+    <DialogContent>
+        <EditForm Model="form" OnValidSubmit="Confirmar" id="form-variacao">
+            <DataAnnotationsValidator />
+            @if (Existente is null)
+            {
+                <MudSelect T="Tamanho" @bind-Value="form.Tamanho" Label="Tamanho">
+                    @foreach (var t in Enum.GetValues<Tamanho>())
+                    {
+                        <MudSelectItem T="Tamanho" Value="t">@t</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="Guid?" @bind-Value="form.AromaId" Label="Aroma" Clearable="true" Placeholder="Sem aroma">
+                    @foreach (var a in Aromas)
+                    {
+                        <MudSelectItem T="Guid?" Value="a.Id">@a.Nome</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="form.Sku" For="() => form.Sku" Label="SKU (código único)" MaxLength="Limites.Sku" />
+            }
+            else
+            {
+                <MudText Class="mb-2">SKU @Existente.Sku · @Existente.Tamanho · @(Existente.Aroma ?? "sem aroma") · reservado em pedidos: @Existente.EstoqueReservado</MudText>
+            }
+            <MudTextField @bind-Value="form.Preco" For="() => form.Preco" Label="Preço (R$)" Placeholder="59,90" InputMode="@(InputMode.@decimal)" />
+            <MudNumericField @bind-Value="form.Estoque" For="() => form.Estoque" Label="Estoque" Min="0" />
+            <MudNumericField @bind-Value="form.EstoqueMinimo" For="() => form.EstoqueMinimo" Label="Avisar quando o estoque chegar a" Min="0" />
+            <MudNumericField @bind-Value="form.PesoGramas" For="() => form.PesoGramas" Label="Peso (g)" Min="1" />
+            <MudNumericField @bind-Value="form.TempoQueimaHoras" For="() => form.TempoQueimaHoras" Label="Tempo de queima (h)" Min="1" />
+        </EditForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancelar">Cancelar</MudButton>
+        <MudButton ButtonType="ButtonType.Submit" form="form-variacao" Variant="Variant.Filled" Color="Color.Primary">Salvar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialogo { get; set; } = default!;
+    [Parameter] public VariacaoDetalhe? Existente { get; set; }
+    [Parameter] public IReadOnlyList<AromaItem> Aromas { get; set; } = [];
+
+    private VariacaoForm form = new();
+
+    protected override void OnInitialized()
+    {
+        if (Existente is { } v)
+        {
+            form = new()
+            {
+                AromaId = v.AromaId,
+                Tamanho = v.Tamanho,
+                Sku = v.Sku,
+                Preco = Dinheiro.ParaEdicao(v.PrecoCentavos),
+                Estoque = v.Estoque,
+                EstoqueMinimo = v.EstoqueMinimo,
+                PesoGramas = v.PesoGramas,
+                TempoQueimaHoras = v.TempoQueimaHoras,
+            };
+        }
+    }
+
+    private void Confirmar() => Dialogo.Close(DialogResult.Ok(form));
+
+    private void Cancelar() => Dialogo.Cancel();
+}

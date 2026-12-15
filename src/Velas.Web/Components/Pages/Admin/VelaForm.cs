@@ -45,23 +45,3 @@ public sealed class VariacaoForm
     [Range(0, 100_000)]
     public int EstoqueMinimo { get; set; } = 3;
 }
-
-public sealed class AlteracaoForm
-{
-    public Guid VariacaoId { get; set; }
-
-    [Required(ErrorMessage = "Informe o preço."), StringLength(20)]
-    public string Preco { get; set; } = "";
-
-    [Range(0, 100_000)]
-    public int Estoque { get; set; }
-
-    [Range(1, 20_000)]
-    public int PesoGramas { get; set; }
-
-    [Range(1, 2_000)]
-    public int TempoQueimaHoras { get; set; }
-
-    [Range(0, 100_000)]
-    public int EstoqueMinimo { get; set; }
-}

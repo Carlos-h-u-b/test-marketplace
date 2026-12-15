@@ -1,37 +1,46 @@
 @page "/admin/velas"
-@inject IServicoDeCatalogoAdmin Catalogo
 
 <PageTitle>Velas</PageTitle>
 
-<h1>Velas</h1>
-<Mensagens Sucesso="@Sucesso" Erro="@Erro" />
-<p><a class="botao" href="admin/velas/nova">Nova vela</a></p>
+<div class="d-flex align-center justify-space-between mb-4">
+    <MudText Typo="Typo.h4">Velas</MudText>
+    <MudButton Href="admin/velas/nova" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Nova vela</MudButton>
+</div>
 
-@if (velas.Count == 0)
-{
-    <p>Nenhuma vela cadastrada ainda.</p>
-}
-else
-{
-    <table class="tabela">
-        <thead><tr><th>Nome</th><th>Categoria</th><th>Situação</th><th>Variações</th><th>Estoque</th></tr></thead>
-        <tbody>
-            @foreach (var v in velas)
+<MudTable Items="velas" Filter="Filtrar" Dense="true" Hover="true" Outlined="true" Elevation="0">
+    <ToolBarContent>
+        <MudTextField @bind-Value="busca" Placeholder="Buscar por nome ou categoria" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Clearable="true" />
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Nome</MudTh><MudTh>Categoria</MudTh><MudTh>Situação</MudTh><MudTh>Variações</MudTh><MudTh>Estoque</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Nome">
+            <MudLink Href="@($"admin/velas/{context.Id}")">@context.Nome</MudLink>
+            @if (context.Destaque)
             {
-                <tr>
-                    <td><a href="admin/velas/@v.Id">@v.Nome</a>@(v.Destaque ? " ★" : "")</td>
-                    <td>@v.Categoria</td>
-                    <td>@(v.Ativa ? "À venda" : "Desativada")</td>
-                    <td>@v.Variacoes</td>
-                    <td>@v.EstoqueTotal</td>
-                </tr>
+                <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Color="Color.Secondary" title="Em destaque" />
             }
-        </tbody>
-    </table>
-}
+        </MudTd>
+        <MudTd DataLabel="Categoria">@context.Categoria</MudTd>
+        <MudTd DataLabel="Situação">
+            <MudChip T="string" Size="Size.Small" Color="@(context.Ativa ? Color.Success : Color.Default)">@(context.Ativa ? "À venda" : "Desativada")</MudChip>
+        </MudTd>
+        <MudTd DataLabel="Variações">@context.Variacoes</MudTd>
+        <MudTd DataLabel="Estoque">@context.EstoqueTotal</MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText>Nenhuma vela encontrada.</MudText></NoRecordsContent>
+</MudTable>
 
 @code {
     private IReadOnlyList<VelaItem> velas = [];
+    private string? busca;
 
     protected override async Task OnInitializedAsync() => velas = await Catalogo.VelasAsync();
+
+    private bool Filtrar(VelaItem v) =>
+        string.IsNullOrWhiteSpace(busca) ||
+        v.Nome.Contains(busca, StringComparison.CurrentCultureIgnoreCase) ||
+        v.Categoria.Contains(busca, StringComparison.CurrentCultureIgnoreCase);
 }

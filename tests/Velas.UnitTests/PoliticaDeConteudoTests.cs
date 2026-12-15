@@ -16,6 +16,17 @@ public class PoliticaDeConteudoTests
         Assert.DoesNotContain("*", csp.Replace("localhost:*", "", StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Painel_libera_so_estilo_inline_e_nunca_script()
+    {
+        var diretivas = PoliticaDeConteudo.Montar(desenvolvimento: false, estilosInline: true).Split("; ");
+
+        Assert.Contains("style-src 'self' 'unsafe-inline'", diretivas);
+        Assert.Contains("script-src 'self'", diretivas);
+        Assert.Single(diretivas, d => d.Contains("unsafe-inline", StringComparison.Ordinal));
+        Assert.DoesNotContain(diretivas, d => d.Contains("unsafe-eval", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("default-src 'self'")]
     [InlineData("script-src 'self'")]
