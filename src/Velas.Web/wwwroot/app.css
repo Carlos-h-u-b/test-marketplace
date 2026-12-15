@@ -157,3 +157,44 @@ h1:focus {
     min-width: 20rem;
     flex: 1;
 }
+
+.foto-mini {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.botao-arquivo {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 1rem;
+    border-radius: 4px;
+    background: #8a5a2b;
+    color: #fff;
+    font-weight: 500;
+    text-transform: uppercase;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.botao-arquivo:focus-within {
+    outline: 2px solid #c9822b;
+    outline-offset: 2px;
+}
+
+.botao-arquivo.desativado {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.visualmente-oculto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

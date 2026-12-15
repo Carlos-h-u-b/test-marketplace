@@ -116,6 +116,20 @@ Especificação completa em [servico-de-imagens.md](servico-de-imagens.md). Cont
 
 Testes em `tests/Velas.Imagens.Tests` (41, incluindo o validador): envio e entrega dos três formatos sem metadados, tamanhos e miniatura quadrada, orientação da câmera, poliglota, arquivos perigosos recusados sem nada gravado, API interna invisível pela porta pública, assinatura ausente/errada/vencida/de outro corpo/de outro caminho, exclusão idempotente, caminhos inválidos e o original nunca entregues, regeração de versões.
 
+## 2.5 Fotos no painel (loja → serviço de imagens)
+
+| Ameaça | Controle | Onde |
+|---|---|---|
+| Arquivo perigoso enviado pelo painel | Só administrador com 2FA (política conferida de novo a cada ação); limite de 8 MB aplicado no que chega ao servidor, não no tamanho que o navegador informa; o mesmo `ValidadorDeImagem` do serviço roda **antes** do envio, então um arquivo recusado nunca sai da loja | `VelaEditar.razor`, `ServicoDeCatalogoAdmin.cs` |
+| Loja falando com outro destino | Endereço interno sem usuário/senha, sem caminho e sem query (recusado na inicialização); sem seguir redirecionamentos e sem proxy; tempo limite de 60 s e resposta de no máximo 16 MB | `OpcoesDoServicoDeImagens.cs`, `ConfiguracaoDeImagens.cs` |
+| Requisição forjada para o serviço | Toda chamada é assinada (HMAC de método, caminho, data e corpo); o segredo só existe em variável de ambiente e nunca é registrado em log | `ClienteDoServicoDeImagens.cs` |
+| Resposta adulterada do serviço | O `id` devolvido precisa ter 32 hexadecimais; o banco confere o mesmo formato (`ck_imagens_id_externo`) e não aceita o mesmo `id` duas vezes; as URLs são montadas pela loja a partir do `id` e de uma lista fixa de tamanhos | `ImagemVela.cs`, `CatalogoConfiguracoes.cs` |
+| Fotos esquecidas no disco | Se o banco falha depois do envio, a loja apaga a foto que acabou de enviar; se a exclusão no serviço falha, o log registra a foto órfã; a página **Fotos** lista as que não estão em nenhuma vela há mais de 24 h e só deixa apagar essas | `ServicoDeCatalogoAdmin.cs`, `Fotos.razor` |
+| Rastreabilidade | Envio, descrição, ordem e exclusão de fotos (inclusive órfãs) ficam na auditoria, gravada na mesma transação | `ServicoDeCatalogoAdmin.cs` |
+| Imagem de outra origem na página | A CSP libera em `img-src` só a origem pública do serviço configurada (`Imagens__EnderecoPublico`) | `CabecalhosDeSegurancaMiddleware.cs` |
+
+Se `Imagens__EnderecoInterno`, `Imagens__EnderecoPublico` ou `Imagens__Segredo` faltarem, o envio fica desligado e o resto do painel funciona normalmente.
+
 ## 3. Cadeia de build e dependências
 
 | Controle | Onde |
@@ -175,7 +189,7 @@ Estas regras valem para todo código novo e são checadas na revisão de PR.
 ### Entrada, uploads e logs
 
 - Validação de toda entrada com *DataAnnotations*/validadores no servidor (a validação do navegador é só conveniência).
-- Uploads (fotos): só no `/admin`, tipos permitidos por assinatura do arquivo (não pela extensão), tamanho máximo, nome gerado pelo servidor, armazenamento fora do `wwwroot` (Cloudinary).
+- Uploads (fotos): só no `/admin`, tipos permitidos por assinatura do arquivo (não pela extensão), tamanho máximo, nome gerado pelo servidor, armazenamento fora do `wwwroot` (serviço `Velas.Imagens`, seção 2.5).
 - **Logs sem dados pessoais nem segredos:** nunca registrar senha, token, cookie, CPF, endereço completo, e-mail completo ou payload de pagamento. Usar mensagens estruturadas e redação (`Microsoft.Extensions.Compliance.Redaction`) quando o Serilog entrar.
 
 ### LGPD
@@ -188,6 +202,7 @@ Estas regras valem para todo código novo e são checadas na revisão de PR.
 - [ ] `ASPNETCORE_ENVIRONMENT=Production` (nunca `Development`).
 - [ ] `AllowedHosts` com o domínio real, ex.: `minhaloja.com.br;www.minhaloja.com.br`.
 - [ ] TLS terminado no proxy da hospedagem e o IP/rede dele em `Seguranca__RedesDeProxiesConfiaveis__0`.
+- [ ] Serviço de imagens: `Imagens__Segredo` igual na loja e no serviço (32+ bytes aleatórios, `openssl rand -base64 32`), `Imagens__EnderecoInterno` apontando para a porta interna pela rede privada do Docker e `Imagens__EnderecoPublico` com o endereço HTTPS das fotos.
 - [ ] Segredos (banco, Mercado Pago, Google, e-mail) só em variáveis de ambiente ou cofre (Azure Key Vault), nunca em `appsettings.json`.
 - [ ] Primeiro administrador: cadastrar-se no site, confirmar o e-mail, rodar `dotnet Velas.Web.dll promover-admin <email>` e ativar 2FA em Minha conta.
 - [ ] Login com Google: `Autenticacao__Google__ClientId` e `Autenticacao__Google__ClientSecret` como segredos; no Google Cloud, só a URL de retorno `https://<domínio>/signin-google`.

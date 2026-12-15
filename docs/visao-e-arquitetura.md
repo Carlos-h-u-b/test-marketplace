@@ -105,7 +105,7 @@ src/
   Velas.Web/            # Blazor Web App: vitrine, área do cliente, painel /admin, endpoints, Identity
   Velas.Application/    # casos de uso (criar pedido, reservar estoque, avaliar)
   Velas.Domain/         # entidades e regras de negócio, sem dependências externas
-  Velas.Infrastructure/ # EF Core, Mercado Pago, Cloudinary, e-mail, Hangfire
+  Velas.Infrastructure/ # EF Core, Mercado Pago, cliente do serviço de imagens, e-mail, Hangfire
 tests/
   Velas.UnitTests/
   Velas.IntegrationTests/
@@ -129,8 +129,8 @@ Um único projeto web e um único deploy. O painel administrativo fica em `/admi
  └──────┬───────────┬──────────┬────────┘
         │           │          │
         ▼           ▼          ▼
-  PostgreSQL    Mercado Pago   Cloudinary
-  (EF Core)     (pagamento +   (imagens)
+  PostgreSQL    Mercado Pago   Velas.Imagens
+  (EF Core)     (pagamento +   (serviço próprio)
                  webhooks)
         │
         ▼

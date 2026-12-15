@@ -72,17 +72,15 @@ else
             else if (vela.Imagens.Count < Vela.MaximoDeImagens)
             {
                 <div class="d-flex flex-wrap gap-4 align-end mb-4">
-                    <MudTextField @bind-Value="textoDaNovaFoto" Label="Descrição da foto" MaxLength="Limites.TextoAlternativo"
+                    <MudTextField @bind-Value="textoDaNovaFoto" Immediate="true" DebounceInterval="300" Label="Descrição da foto" MaxLength="Limites.TextoAlternativo"
                                   HelperText="Ex.: vela de lavanda acesa em pote de vidro. Ajuda leitores de tela e o Google." Class="foto-descricao" />
-                    <MudFileUpload T="IBrowserFile" FilesChanged="EnviarFoto" Accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                                   MaximumFileCount="1" Disabled="@(Ocupado || enviando)">
-                        <CustomContent Context="seletor">
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload" Disabled="@(Ocupado || enviando)"
-                                       OnClick="seletor.OpenFilePickerAsync">
-                                @(enviando ? "Enviando…" : "Enviar foto")
-                            </MudButton>
-                        </CustomContent>
-                    </MudFileUpload>
+                    @* InputFile nativo do Blazor: o campo fica visível para teclado e leitores de tela, e o rótulo faz o papel de botão. *@
+                    <label class="@($"botao-arquivo{(Ocupado || enviando ? " desativado" : "")}")">
+                        <MudIcon Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" />
+                        <span>@(enviando ? "Enviando…" : "Enviar foto")</span>
+                        <InputFile OnChange="EnviarFoto" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                   class="visualmente-oculto" disabled="@(Ocupado || enviando)" />
+                    </label>
                 </div>
                 <MudText Typo="Typo.caption" Class="d-block mb-4">JPG, PNG ou WebP, até 8 MB. A localização e outros dados escondidos da foto são apagados antes do envio. A primeira foto é a principal.</MudText>
             }
@@ -190,8 +188,9 @@ else
         carregando = false;
     }
 
-    private async Task EnviarFoto(IBrowserFile? arquivo)
+    private async Task EnviarFoto(InputFileChangeEventArgs evento)
     {
+        var arquivo = evento.FileCount == 1 ? evento.File : null;
         if (arquivo is null || vela is null)
         {
             return;

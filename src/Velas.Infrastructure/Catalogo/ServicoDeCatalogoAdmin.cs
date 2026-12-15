@@ -37,7 +37,11 @@ internal sealed partial class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
             .Where(x => x.Estoque - x.EstoqueReservado <= x.EstoqueMinimo)
             .Join(_db.Velas, x => x.VelaId, v => v.Id, (x, v) => new
             {
-                VelaId = v.Id, Vela = v.Nome, x.Sku, Disponivel = x.Estoque - x.EstoqueReservado, Minimo = x.EstoqueMinimo,
+                VelaId = v.Id,
+                Vela = v.Nome,
+                x.Sku,
+                Disponivel = x.Estoque - x.EstoqueReservado,
+                Minimo = x.EstoqueMinimo,
             })
             .OrderBy(x => x.Disponivel).ThenBy(x => x.Vela).Take(50)
             .ToListAsync(ct);
