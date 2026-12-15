@@ -1,6 +1,6 @@
 # Serviço de imagens próprio ("Velas Imagens"): especificação
 
-> **Status:** proposta para revisão. Substitui o Cloudinary previsto em `visao-e-arquitetura.md`.
+> **Status:** proposta para revisão, com as decisões do dono da loja registradas na seção 13. Substitui o Cloudinary previsto em `visao-e-arquitetura.md`.
 > Nada aqui foi implementado ainda. Depois da aprovação, as seções 12 e 13 viram o plano dos PRs.
 
 ## 1. Objetivo
@@ -157,7 +157,7 @@ Defesa em camadas, porque "está numa rede privada" sozinho não basta:
 - **Volumes nomeados** `fotos` e `postgres`: sobrevivem a qualquer deploy ou recriação de contêiner.
 - **Backup diário** com [restic](https://restic.net) (criptografado, só guarda o que mudou):
   - o quê: volume `fotos` (sem a pasta `versoes`, que é regerada) e o dump do PostgreSQL;
-  - para onde: um armazenamento **fora da VPS** (seção 13, decisão 2);
+  - para onde: por enquanto `/backup/velas` na própria VPS (seção 13, decisão 2), trocável pela variável `RESTIC_REPOSITORY`;
   - retenção: 7 diários, 4 semanais, 6 mensais;
   - **teste de restauração** mensal: sem isso, o backup não está comprovado.
 - **Monitoramento mínimo:** `/saude` checado pelo Docker e pelo Caddy; alerta de disco.
@@ -185,8 +185,9 @@ Defesa em camadas, porque "está numa rede privada" sozinho não basta:
 2. **Fotos no painel:** a loja usa o serviço (o branch de fotos atual, adaptado) + biblioteca de fotos e órfãs.
 3. **Implantação:** `docker-compose.prod.yml`, Caddy, backup com restic e roteiro de instalação na VPS.
 
-### Decisões que são suas
+### Decisões tomadas (15/12/2026)
 
-1. **Domínio:** qual domínio a loja vai usar? A proposta é `img.<seu-domínio>` para as fotos. Até lá, uso `img.localhost` no desenvolvimento.
-2. **Destino do backup:** precisa ficar fora da VPS. Opções: armazenamento de objetos da própria Locaweb, Backblaze B2 (cerca de US$ 6 por TB/mês) ou um HD/computador seu via SFTP.
-3. **Guardar o original (até 2400 px):** recomendado, para gerar tamanhos novos no futuro sem pedir as fotos de novo. Custa cerca de 30% a mais de espaço.
+1. **Domínio:** ainda não existe. O endereço das fotos fica **configurável** (`Imagens__EnderecoPublico`); em desenvolvimento, `img.localhost`. Enquanto não houver domínio, a VPS pode servir as fotos pelo IP em `/img` no mesmo Caddy, e a troca para o subdomínio é só configuração.
+2. **Backup:** numa **pasta específica da própria VPS** (`/backup/velas`, fora dos volumes Docker), com restic. O destino fica numa variável (`RESTIC_REPOSITORY`): trocar para outro computador, Locaweb ou B2 depois não muda nada no código.
+   - **Limite conhecido:** backup na mesma máquina protege contra foto apagada por engano, deploy errado e arquivo corrompido, mas **não** contra perder a VPS inteira (falha do provedor, conta invadida, disco perdido). Recomendação: assim que possível, uma segunda cópia fora dela (até um HD seu via SFTP resolve).
+3. **Original:** **guardado** (até 2400 px, só no servidor).
