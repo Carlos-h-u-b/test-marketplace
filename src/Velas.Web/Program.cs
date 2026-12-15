@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using MudBlazor.Services;
 using Velas.Infrastructure.Dados;
+using Velas.Infrastructure.Imagens;
 using Velas.Web.Components;
 using Velas.Web.Seguranca;
 
@@ -18,6 +19,7 @@ if (args.Contains("migrar", StringComparer.Ordinal))
 
 builder.AdicionarSeguranca();
 builder.Services.AdicionarBanco(builder.Configuration, exigirTlsNoBanco);
+builder.Services.AdicionarImagens(builder.Configuration);
 builder.AdicionarIdentidade();
 
 builder.Services.AddRazorComponents()

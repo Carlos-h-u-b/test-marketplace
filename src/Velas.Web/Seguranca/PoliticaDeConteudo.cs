@@ -15,14 +15,19 @@ internal static class PoliticaDeConteudo
     /// Só para o painel (/admin): o MudBlazor posiciona menus e popovers com atributos <c>style</c>.
     /// Scripts inline continuam proibidos; estilo inline não executa código.
     /// </param>
-    public static string Montar(bool desenvolvimento, IReadOnlyCollection<string>? destinosDeFormulario = null, bool estilosInline = false)
+    /// <param name="origensDeImagem">Serviço de imagens (Cloudinary), liberado só em <c>img-src</c>.</param>
+    public static string Montar(
+        bool desenvolvimento, IReadOnlyCollection<string>? destinosDeFormulario = null, bool estilosInline = false,
+        IReadOnlyCollection<string>? origensDeImagem = null)
     {
         var diretivas = new List<string>
         {
             "default-src 'self'",
             "script-src 'self'",
             estilosInline ? "style-src 'self' 'unsafe-inline'" : "style-src 'self'",
-            "img-src 'self' data:",
+            origensDeImagem is { Count: > 0 }
+                ? "img-src 'self' data: " + string.Join(' ', origensDeImagem)
+                : "img-src 'self' data:",
             "font-src 'self'",
             // Blazor Server usa WebSocket na mesma origem; 'self' cobre wss:// do próprio host.
             desenvolvimento

@@ -11,4 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Velas.Web\Velas.Web.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Imagens\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

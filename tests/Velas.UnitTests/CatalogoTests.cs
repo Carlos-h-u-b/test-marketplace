@@ -26,11 +26,11 @@ public class CatalogoTests
     [InlineData("file:///etc/passwd")]
     [InlineData("data:image/svg+xml,<svg onload=alert(1)>")]
     public void Imagem_so_aceita_url_https_absoluta(string url) =>
-        Assert.Throws<ArgumentException>(() => NovaVela().AdicionarImagem(url, "Foto"));
+        Assert.Throws<ArgumentException>(() => NovaVela().AdicionarImagem(url, "velas/a", "Foto"));
 
     [Fact]
     public void Imagem_https_e_aceita() =>
-        Assert.Equal("https://cdn.exemplo.com/a.jpg", NovaVela().AdicionarImagem("https://cdn.exemplo.com/a.jpg", "Foto").Url);
+        Assert.Equal("https://cdn.exemplo.com/a.jpg", NovaVela().AdicionarImagem("https://cdn.exemplo.com/a.jpg", "velas/a", "Foto").Url);
 
     [Theory]
     [InlineData(0, 10)]

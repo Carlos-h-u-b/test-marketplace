@@ -61,6 +61,67 @@ else
         </MudTable>
     }
 
+    @if (vela is not null)
+    {
+        <MudText Typo="Typo.h6" GutterBottom="true">Fotos</MudText>
+        <MudPaper Outlined="true" Class="pa-4 mb-6">
+            @if (!ImagensConfiguradas)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">O envio de fotos ainda não foi configurado (credenciais do Cloudinary).</MudAlert>
+            }
+            else if (vela.Imagens.Count < Vela.MaximoDeImagens)
+            {
+                <div class="d-flex flex-wrap gap-4 align-end mb-4">
+                    <MudTextField @bind-Value="textoDaNovaFoto" Label="Descrição da foto" MaxLength="Limites.TextoAlternativo"
+                                  HelperText="Ex.: vela de lavanda acesa em pote de vidro. Ajuda leitores de tela e o Google." Class="foto-descricao" />
+                    <MudFileUpload T="IBrowserFile" FilesChanged="EnviarFoto" Accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                   MaximumFileCount="1" Disabled="@(Ocupado || enviando)">
+                        <CustomContent Context="seletor">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload" Disabled="@(Ocupado || enviando)"
+                                       OnClick="seletor.OpenFilePickerAsync">
+                                @(enviando ? "Enviando…" : "Enviar foto")
+                            </MudButton>
+                        </CustomContent>
+                    </MudFileUpload>
+                </div>
+                <MudText Typo="Typo.caption" Class="d-block mb-4">JPG, PNG ou WebP, até 8 MB. A localização e outros dados escondidos da foto são apagados antes do envio. A primeira foto é a principal.</MudText>
+            }
+
+            @if (vela.Imagens.Count == 0)
+            {
+                <MudText Typo="Typo.body2">Nenhuma foto ainda.</MudText>
+            }
+            else
+            {
+                <div class="fotos">
+                    @foreach (var foto in vela.Imagens)
+                    {
+                        <MudCard Outlined="true" Class="foto">
+                            <MudCardMedia Image="@Miniatura(foto.Url)" Height="180" title="@foto.TextoAlternativo" />
+                            <MudCardContent Class="pa-2">
+                                <MudTextField T="string" Value="@foto.TextoAlternativo" ValueChanged="t => AlterarTexto(foto, t)" Label="Descrição"
+                                              MaxLength="Limites.TextoAlternativo" Margin="Margin.Dense" />
+                            </MudCardContent>
+                            <MudCardActions>
+                                <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" aria-label="Mover para antes"
+                                               Disabled="@(foto.Ordem == 0 || Ocupado)" OnClick="() => MoverFoto(foto, -1)" />
+                                <MudIconButton Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" aria-label="Mover para depois"
+                                               Disabled="@(foto.Ordem == vela.Imagens.Count - 1 || Ocupado)" OnClick="() => MoverFoto(foto, 1)" />
+                                <MudSpacer />
+                                @if (foto.Ordem == 0)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Primary">Principal</MudChip>
+                                }
+                                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="Excluir foto"
+                                               Disabled="Ocupado" OnClick="() => ExcluirFoto(foto)" />
+                            </MudCardActions>
+                        </MudCard>
+                    }
+                </div>
+            }
+        </MudPaper>
+    }
+
     <MudPaper Outlined="true" Class="pa-4 admin-formulario">
         <MudText Typo="Typo.h6">Dados da vela</MudText>
         @if (categorias.Count == 0)
@@ -103,6 +164,12 @@ else
     private IReadOnlyList<CategoriaItem> categorias = [];
     private IReadOnlyList<AromaItem> aromas = [];
     private VelaForm form = new();
+    private string? textoDaNovaFoto;
+    private bool enviando;
+
+    [Inject] private Velas.Application.Imagens.IArmazenamentoDeImagens Armazenamento { get; set; } = default!;
+
+    private bool ImagensConfiguradas => Armazenamento.Configurado;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -122,6 +189,73 @@ else
             };
         carregando = false;
     }
+
+    private async Task EnviarFoto(IBrowserFile? arquivo)
+    {
+        if (arquivo is null || vela is null)
+        {
+            return;
+        }
+
+        var texto = string.IsNullOrWhiteSpace(textoDaNovaFoto) ? vela.Nome : textoDaNovaFoto;
+        byte[] bytes;
+        enviando = true;
+        try
+        {
+            // O limite vale para o que chega ao servidor, não para o que o navegador diz (arquivo.Size).
+            await using var fluxo = arquivo.OpenReadStream(Velas.Application.Imagens.ValidadorDeImagem.TamanhoMaximoBytes);
+            using var memoria = new MemoryStream();
+            await fluxo.CopyToAsync(memoria);
+            bytes = memoria.ToArray();
+        }
+        catch (IOException)
+        {
+            enviando = false;
+            Avisos.Add("A foto pode ter no máximo 8 MB.", Severity.Error);
+            return;
+        }
+
+        try
+        {
+            if ((await Alterar(admin => Catalogo.AdicionarImagemAsync(admin, vela.Id, bytes, texto), "Foto enviada.")).Sucesso)
+            {
+                textoDaNovaFoto = null;
+            }
+        }
+        finally
+        {
+            enviando = false;
+        }
+        await Recarregar();
+    }
+
+    private async Task AlterarTexto(ImagemDetalhe foto, string texto)
+    {
+        if (texto != foto.TextoAlternativo)
+        {
+            await Alterar(admin => Catalogo.AlterarTextoDaImagemAsync(admin, vela!.Id, foto.Id, texto), "Descrição salva.");
+            await Recarregar();
+        }
+    }
+
+    private async Task MoverFoto(ImagemDetalhe foto, int direcao)
+    {
+        await Alterar(admin => Catalogo.MoverImagemAsync(admin, vela!.Id, foto.Id, direcao), "Ordem salva.");
+        await Recarregar();
+    }
+
+    private async Task ExcluirFoto(ImagemDetalhe foto)
+    {
+        if (await Confirmar("Excluir foto", "Excluir esta foto? Ela também será apagada do serviço de imagens.") == true)
+        {
+            await Alterar(admin => Catalogo.ExcluirImagemAsync(admin, vela!.Id, foto.Id), "Foto excluída.");
+            await Recarregar();
+        }
+    }
+
+    /// <summary>Miniatura leve gerada pelo Cloudinary (recorte quadrado, formato e qualidade automáticos).</summary>
+    private static string Miniatura(string url) =>
+        url.Replace("/image/upload/", "/image/upload/c_fill,w_360,h_360,f_auto,q_auto/", StringComparison.Ordinal);
 
     private async Task Recarregar()
     {

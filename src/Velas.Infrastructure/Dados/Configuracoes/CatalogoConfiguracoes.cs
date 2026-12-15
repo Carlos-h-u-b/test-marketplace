@@ -89,6 +89,8 @@ internal sealed class ImagemVelaConfiguracao : IEntityTypeConfiguration<ImagemVe
         });
         b.Property(x => x.Url).HasMaxLength(Limites.Url);
         b.Property(x => x.TextoAlternativo).HasMaxLength(Limites.TextoAlternativo);
+        b.Property(x => x.IdExterno).HasMaxLength(Limites.IdExterno);
+        b.HasIndex(x => x.IdExterno).IsUnique();
         b.HasIndex(x => new { x.VelaId, x.Ordem });
     }
 }

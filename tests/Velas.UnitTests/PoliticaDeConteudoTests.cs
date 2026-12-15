@@ -17,6 +17,15 @@ public class PoliticaDeConteudoTests
     }
 
     [Fact]
+    public void Servico_de_imagens_so_e_liberado_para_imagens()
+    {
+        var diretivas = PoliticaDeConteudo.Montar(false, origensDeImagem: ["https://res.cloudinary.com"]).Split("; ");
+
+        Assert.Contains("img-src 'self' data: https://res.cloudinary.com", diretivas);
+        Assert.Single(diretivas, d => d.Contains("cloudinary", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Painel_libera_so_estilo_inline_e_nunca_script()
     {
         var diretivas = PoliticaDeConteudo.Montar(desenvolvimento: false, estilosInline: true).Split("; ");

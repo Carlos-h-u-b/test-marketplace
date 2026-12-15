@@ -44,7 +44,7 @@ public sealed class CatalogoNoBancoTests
         await using var db = NovoContexto();
 
         var erro = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
-            $"INSERT INTO loja.imagens_vela (id, vela_id, url, texto_alternativo, ordem, criado_em, atualizado_em) VALUES ({Guid.CreateVersion7()}, {velaId}, {"javascript:alert(1)"}, {"x"}, 0, now(), now())"));
+            $"INSERT INTO loja.imagens_vela (id, vela_id, url, id_externo, texto_alternativo, ordem, criado_em, atualizado_em) VALUES ({Guid.CreateVersion7()}, {velaId}, {"javascript:alert(1)"}, {"velas/x"}, {"x"}, 0, now(), now())"));
 
         Assert.Equal(PostgresErrorCodes.CheckViolation, erro.SqlState);
     }

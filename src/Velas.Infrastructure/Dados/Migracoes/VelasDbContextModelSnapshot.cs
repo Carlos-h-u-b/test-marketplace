@@ -375,6 +375,12 @@ namespace Velas.Infrastructure.Dados.Migracoes
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
+                    b.Property<string>("IdExterno")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("id_externo");
+
                     b.Property<int>("Ordem")
                         .HasColumnType("integer")
                         .HasColumnName("ordem");
@@ -397,6 +403,10 @@ namespace Velas.Infrastructure.Dados.Migracoes
 
                     b.HasKey("Id")
                         .HasName("pk_imagens_vela");
+
+                    b.HasIndex("IdExterno")
+                        .IsUnique()
+                        .HasDatabaseName("ix_imagens_vela_id_externo");
 
                     b.HasIndex("VelaId", "Ordem")
                         .HasDatabaseName("ix_imagens_vela_vela_id_ordem");

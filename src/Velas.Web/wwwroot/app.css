@@ -146,3 +146,14 @@ h1:focus {
         width: 100%;
     }
 }
+
+.fotos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1rem;
+}
+
+.foto-descricao {
+    min-width: 20rem;
+    flex: 1;
+}

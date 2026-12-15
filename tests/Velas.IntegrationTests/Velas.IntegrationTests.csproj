@@ -16,4 +16,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Velas.Web\Velas.Web.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\Velas.UnitTests\Imagens\**" LinkBase="Imagens" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

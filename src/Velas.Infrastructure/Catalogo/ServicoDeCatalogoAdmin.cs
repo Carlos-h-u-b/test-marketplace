@@ -1,23 +1,30 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Velas.Application.Catalogo;
 using Velas.Application.Comum;
+using Velas.Application.Imagens;
 using Velas.Domain.Auditoria;
 using Velas.Domain.Catalogo;
 using Velas.Domain.Comum;
 using Velas.Infrastructure.Dados;
+using Velas.Infrastructure.Imagens;
 
 namespace Velas.Infrastructure.Catalogo;
 
-internal sealed class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
+internal sealed partial class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
 {
     private readonly VelasDbContext _db;
     private readonly TimeProvider _relogio;
+    private readonly IArmazenamentoDeImagens _imagens;
+    private readonly ILogger<ServicoDeCatalogoAdmin> _log;
 
-    public ServicoDeCatalogoAdmin(VelasDbContext db, TimeProvider relogio)
+    public ServicoDeCatalogoAdmin(VelasDbContext db, TimeProvider relogio, IArmazenamentoDeImagens imagens, ILogger<ServicoDeCatalogoAdmin> log)
     {
         _db = db;
         _relogio = relogio;
+        _imagens = imagens;
+        _log = log;
     }
 
     // ---------- Consultas (somente leitura, sem rastreamento) ----------
@@ -61,7 +68,8 @@ internal sealed class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
 
     public async Task<VelaDetalhe?> VelaAsync(Guid id, CancellationToken ct = default)
     {
-        var vela = await _db.Velas.AsNoTracking().Include(v => v.Variacoes).SingleOrDefaultAsync(v => v.Id == id, ct);
+        var vela = await _db.Velas.AsNoTracking().Include(v => v.Variacoes).Include(v => v.Imagens)
+            .AsSplitQuery().SingleOrDefaultAsync(v => v.Id == id, ct);
         if (vela is null)
         {
             return null;
@@ -74,7 +82,10 @@ internal sealed class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
                 x.Id, x.AromaId, NomeDoAroma(aromas, x.AromaId), x.Tamanho, x.Sku,
                 x.PrecoCentavos, x.Estoque, x.EstoqueReservado, x.EstoqueMinimo, x.PesoGramas, x.TempoQueimaHoras))
             .ToList();
-        return new VelaDetalhe(vela.Id, vela.CategoriaId, vela.Nome, vela.Slug, vela.Descricao, vela.TipoCera, vela.Ativa, vela.Destaque, variacoes);
+        var imagens = vela.Imagens.OrderBy(i => i.Ordem)
+            .Select(i => new ImagemDetalhe(i.Id, i.Url, i.TextoAlternativo, i.Ordem))
+            .ToList();
+        return new VelaDetalhe(vela.Id, vela.CategoriaId, vela.Nome, vela.Slug, vela.Descricao, vela.TipoCera, vela.Ativa, vela.Destaque, variacoes, imagens);
     }
 
     private static string? NomeDoAroma(Dictionary<Guid, string> aromas, Guid? id) =>
@@ -241,6 +252,123 @@ internal sealed class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
         }, "Já existe uma variação com esse SKU.");
 
     // ---------- Infraestrutura ----------
+
+    // ---------- Fotos ----------
+
+    public async Task<Resultado> AdicionarImagemAsync(Guid adminId, Guid velaId, byte[] arquivo, string textoAlternativo, CancellationToken ct = default)
+    {
+        if (!_imagens.Configurado)
+        {
+            return Resultado.Falha("O envio de fotos ainda não foi configurado (credenciais do Cloudinary).");
+        }
+
+        var (imagem, erro) = ValidadorDeImagem.Validar(arquivo);
+        if (imagem is null)
+        {
+            return Resultado.Falha(erro!);
+        }
+
+        // Confere tudo o que dá para conferir antes de gastar o envio.
+        var vela = await _db.Velas.AsNoTracking().Include(v => v.Imagens).SingleOrDefaultAsync(v => v.Id == velaId, ct);
+        if (vela is null)
+        {
+            return Resultado.Falha("Registro não encontrado. Ele pode ter sido excluído.");
+        }
+        if (vela.Imagens.Count >= Vela.MaximoDeImagens)
+        {
+            return Resultado.Falha($"Cada vela pode ter no máximo {Vela.MaximoDeImagens} fotos.");
+        }
+        if (string.IsNullOrWhiteSpace(textoAlternativo) || textoAlternativo.Length > Limites.TextoAlternativo)
+        {
+            return Resultado.Falha("Descreva a foto em até 200 caracteres (ajuda clientes com deficiência visual e o Google).");
+        }
+
+        ImagemArmazenada armazenada;
+        try
+        {
+            armazenada = await _imagens.EnviarAsync(imagem, Guid.CreateVersion7(), ct);
+        }
+        catch (Exception e) when (e is FalhaNoArmazenamentoException or HttpRequestException or TaskCanceledException)
+        {
+            return Resultado.Falha("Não foi possível enviar a foto agora. Tente de novo em instantes.");
+        }
+
+        var resultado = await Executar(async () =>
+        {
+            var rastreada = await _db.Velas.Include(v => v.Imagens).SingleOrDefaultAsync(v => v.Id == velaId, ct) ?? throw new NaoEncontrado();
+            var nova = rastreada.AdicionarImagem(armazenada.Url, armazenada.IdExterno, textoAlternativo);
+            _db.Imagens.Add(nova);
+            Auditar(adminId, "criar", "imagem", nova.Id,
+                $"vela: {rastreada.Nome}; {imagem.Largura}×{imagem.Altura} {imagem.Extensao}; {imagem.Conteudo.Length / 1024} KB");
+            await _db.SaveChangesAsync(ct);
+            return nova.Id;
+        });
+
+        if (!resultado.Sucesso)
+        {
+            // Não deixa foto órfã no Cloudinary se a gravação no banco falhou.
+            await ExcluirRemotaAsync(armazenada.IdExterno);
+        }
+        return resultado;
+    }
+
+    public Task<Resultado> AlterarTextoDaImagemAsync(Guid adminId, Guid velaId, Guid imagemId, string textoAlternativo, CancellationToken ct = default) =>
+        Executar(async () =>
+        {
+            var imagem = await _db.Imagens.SingleOrDefaultAsync(i => i.Id == imagemId && i.VelaId == velaId, ct) ?? throw new NaoEncontrado();
+            var antes = imagem.TextoAlternativo;
+            imagem.AlterarTextoAlternativo(textoAlternativo);
+            Auditar(adminId, "alterar", "imagem", imagem.Id, $"texto: {antes} → {imagem.TextoAlternativo}");
+            await _db.SaveChangesAsync(ct);
+            return imagem.Id;
+        });
+
+    public Task<Resultado> MoverImagemAsync(Guid adminId, Guid velaId, Guid imagemId, int direcao, CancellationToken ct = default) =>
+        Executar(async () =>
+        {
+            var vela = await _db.Velas.Include(v => v.Imagens).SingleOrDefaultAsync(v => v.Id == velaId, ct) ?? throw new NaoEncontrado();
+            vela.MoverImagem(imagemId, direcao);
+            Auditar(adminId, "reordenar", "imagem", imagemId, $"vela: {vela.Nome}");
+            await _db.SaveChangesAsync(ct);
+            return imagemId;
+        });
+
+    public async Task<Resultado> ExcluirImagemAsync(Guid adminId, Guid velaId, Guid imagemId, CancellationToken ct = default)
+    {
+        string? idExterno = null;
+        var resultado = await Executar(async () =>
+        {
+            var vela = await _db.Velas.Include(v => v.Imagens).SingleOrDefaultAsync(v => v.Id == velaId, ct) ?? throw new NaoEncontrado();
+            var imagem = vela.RemoverImagem(imagemId);
+            _db.Imagens.Remove(imagem);
+            idExterno = imagem.IdExterno;
+            Auditar(adminId, "excluir", "imagem", imagemId, $"vela: {vela.Nome}; texto: {imagem.TextoAlternativo}");
+            await _db.SaveChangesAsync(ct);
+            return imagemId;
+        });
+
+        // Primeiro sai do banco (some da loja na hora), depois do Cloudinary.
+        if (resultado.Sucesso && idExterno is not null)
+        {
+            await ExcluirRemotaAsync(idExterno);
+        }
+        return resultado;
+    }
+
+    private async Task ExcluirRemotaAsync(string idExterno)
+    {
+        try
+        {
+            await _imagens.ExcluirAsync(idExterno, CancellationToken.None);
+        }
+        catch (Exception e) when (e is FalhaNoArmazenamentoException or HttpRequestException or TaskCanceledException)
+        {
+            LogFotoOrfa(_log, idExterno);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Foto {IdExterno} não pôde ser apagada do serviço de imagens; apague manualmente.")]
+    private static partial void LogFotoOrfa(ILogger logger, string idExterno);
 
     private void Auditar(Guid adminId, string acao, string entidade, Guid entidadeId, string detalhes) =>
         _db.Auditoria.Add(new RegistroDeAuditoria(adminId, acao, entidade, entidadeId, detalhes, _relogio.GetUtcNow()));
