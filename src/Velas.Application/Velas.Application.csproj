@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\Velas.Domain\Velas.Domain.csproj" />
+    <ProjectReference Include="..\Velas.Imagens.Contratos\Velas.Imagens.Contratos.csproj" />
   </ItemGroup>
 </Project>

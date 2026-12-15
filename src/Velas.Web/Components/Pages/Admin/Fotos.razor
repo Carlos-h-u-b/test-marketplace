@@ -1,0 +1,95 @@
+@page "/admin/fotos"
+@inject IArmazenamentoDeImagens Armazenamento
+
+<PageTitle>Fotos</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Fotos</MudText>
+
+@if (biblioteca is null)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    @if (biblioteca.Erro is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-4">@biblioteca.Erro</MudAlert>
+    }
+    @if (biblioteca.Uso is { } uso)
+    {
+        <MudText Class="mb-4">
+            @uso.Fotos fotos guardadas, ocupando @Tamanho(uso.BytesUsados). Espaço livre no disco: @Tamanho(uso.BytesLivres) de @Tamanho(uso.BytesTotais).
+        </MudText>
+    }
+    @if (Orfas > 0)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4">
+            @Orfas foto(s) não estão em nenhuma vela há mais de um dia. Elas podem ser apagadas para liberar espaço.
+        </MudAlert>
+    }
+
+    <MudTable Items="biblioteca.Fotos" Dense="true" Hover="true" Outlined="true" Elevation="0">
+        <HeaderContent>
+            <MudTh>Foto</MudTh><MudTh>Vela</MudTh><MudTh>Enviada em</MudTh><MudTh>Tamanho</MudTh><MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Foto">
+                <img class="foto-mini" src="@Armazenamento.Url(context.IdExterno, Versoes.Mini)" alt="@(context.TextoAlternativo ?? "Foto sem vela")" loading="lazy" width="64" height="64" />
+            </MudTd>
+            <MudTd DataLabel="Vela">
+                @if (context.VelaId is { } velaId)
+                {
+                    <MudLink Href="@($"admin/velas/{velaId}")">@context.Vela</MudLink>
+                }
+                else if (context.Orfa)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">Sem vela</MudChip>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2">Enviada há pouco</MudText>
+                }
+            </MudTd>
+            <MudTd DataLabel="Enviada em">@context.CriadaEm.ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)</MudTd>
+            <MudTd DataLabel="Tamanho">@Tamanho(context.Bytes)</MudTd>
+            <MudTd>
+                @if (context.Orfa)
+                {
+                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="Apagar foto" Disabled="Ocupado" OnClick="() => Apagar(context)" />
+                }
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent><MudText>Nenhuma foto enviada ainda.</MudText></NoRecordsContent>
+    </MudTable>
+}
+
+@code {
+    private BibliotecaDeFotos? biblioteca;
+
+    private int Orfas => biblioteca?.Fotos.Count(f => f.Orfa) ?? 0;
+
+    protected override async Task OnInitializedAsync() => biblioteca = await Catalogo.BibliotecaAsync();
+
+    private async Task Apagar(FotoDaBiblioteca foto)
+    {
+        if (await Confirmar("Apagar foto", "A foto e todos os tamanhos dela serão apagados do servidor. Isso não pode ser desfeito.") != true)
+        {
+            return;
+        }
+
+        var resultado = await Alterar(adminId => Catalogo.ExcluirFotoOrfaAsync(adminId, foto.IdExterno), "Foto apagada.");
+        if (resultado.Sucesso)
+        {
+            biblioteca = await Catalogo.BibliotecaAsync();
+        }
+    }
+
+    private static readonly System.Globalization.CultureInfo PtBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+
+    private static string Tamanho(long bytes) => bytes switch
+    {
+        >= 1L << 30 => (bytes / (double)(1L << 30)).ToString("0.0", PtBr) + " GB",
+        >= 1L << 20 => (bytes / (double)(1L << 20)).ToString("0.0", PtBr) + " MB",
+        _ => Math.Max(1, bytes / 1024).ToString(PtBr) + " KB",
+    };
+}

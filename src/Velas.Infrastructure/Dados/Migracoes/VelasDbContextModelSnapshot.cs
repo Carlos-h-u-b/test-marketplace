@@ -375,6 +375,13 @@ namespace Velas.Infrastructure.Dados.Migracoes
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
+                    b.Property<string>("IdExterno")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character(32)")
+                        .HasColumnName("id_externo")
+                        .IsFixedLength();
+
                     b.Property<int>("Ordem")
                         .HasColumnType("integer")
                         .HasColumnName("ordem");
@@ -385,12 +392,6 @@ namespace Velas.Infrastructure.Dados.Migracoes
                         .HasColumnType("character varying(200)")
                         .HasColumnName("texto_alternativo");
 
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("url");
-
                     b.Property<Guid>("VelaId")
                         .HasColumnType("uuid")
                         .HasColumnName("vela_id");
@@ -398,14 +399,18 @@ namespace Velas.Infrastructure.Dados.Migracoes
                     b.HasKey("Id")
                         .HasName("pk_imagens_vela");
 
+                    b.HasIndex("IdExterno")
+                        .IsUnique()
+                        .HasDatabaseName("ix_imagens_vela_id_externo");
+
                     b.HasIndex("VelaId", "Ordem")
                         .HasDatabaseName("ix_imagens_vela_vela_id_ordem");
 
                     b.ToTable("imagens_vela", "loja", t =>
                         {
-                            t.HasCheckConstraint("ck_imagens_ordem", "ordem >= 0");
+                            t.HasCheckConstraint("ck_imagens_id_externo", "id_externo ~ '^[0-9a-f]{32}$'");
 
-                            t.HasCheckConstraint("ck_imagens_url_https", "url LIKE 'https://%'");
+                            t.HasCheckConstraint("ck_imagens_ordem", "ordem >= 0");
                         });
                 });
 

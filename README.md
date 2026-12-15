@@ -34,7 +34,7 @@ O que fica para depois do MVP (cupons, integração com Correios/Melhor Envio, a
 | Autenticação | ASP.NET Core Identity + login com Google |
 | Pagamentos | Mercado Pago (Pix, cartão, boleto) |
 | Tarefas agendadas | Hangfire (persistido no Postgres) |
-| Imagens / e-mail | Cloudinary; Resend ou SendGrid |
+| Imagens / e-mail | Serviço próprio `Velas.Imagens` (SkiaSharp); Resend ou SendGrid |
 | Infraestrutura | Docker; Azure App Service ou Railway/Render |
 | Testes e CI | xUnit, Testcontainers, Playwright, GitHub Actions |
 
@@ -47,7 +47,7 @@ src/
   Velas.Web/            # Blazor Web App: vitrine, área do cliente, painel /admin, endpoints, Identity
   Velas.Application/    # casos de uso (criar pedido, reservar estoque, avaliar)
   Velas.Domain/         # entidades e regras de negócio, sem dependências externas
-  Velas.Infrastructure/ # EF Core, Mercado Pago, Cloudinary, e-mail, Hangfire
+  Velas.Infrastructure/ # EF Core, Mercado Pago, cliente do serviço de imagens, e-mail, Hangfire
 tests/
   Velas.UnitTests/
   Velas.IntegrationTests/
@@ -99,7 +99,15 @@ export Imagens__Segredo="$(openssl rand -base64 32)" # o mesmo valor vai para a 
 ASPNETCORE_HTTP_PORTS="5180;5181" Imagens__PortaInterna=5181 dotnet run --project src/Velas.Imagens
 ```
 
-A porta 5180 entrega as fotos; a 5181 é a API interna, que só a loja usa.
+A porta 5180 entrega as fotos; a 5181 é a API interna, que só a loja usa. Para a loja enviar fotos pelo painel, rode-a com:
+
+```bash
+export Imagens__EnderecoInterno="http://localhost:5181"
+export Imagens__EnderecoPublico="http://localhost:5180"
+export Imagens__Segredo="<o mesmo valor do serviço>"
+```
+
+Sem essas três variáveis o painel funciona, mas o envio de fotos fica desligado.
 
 **Testes:**
 

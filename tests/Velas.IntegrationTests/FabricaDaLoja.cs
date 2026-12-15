@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Velas.Infrastructure.Dados;
 
 namespace Velas.IntegrationTests;
@@ -24,6 +26,9 @@ public sealed class FabricaDaLoja : WebApplicationFactory<Program>
 
     public string Ambiente { get; init; } = "Production";
 
+    /// <summary>Troca serviços da aplicação (por exemplo, o serviço de imagens por um falso).</summary>
+    public Action<IServiceCollection>? Servicos { get; init; }
+
     public FabricaDaLoja ComConfiguracao(string chave, string valor)
     {
         _config[chave] = valor;
@@ -36,6 +41,10 @@ public sealed class FabricaDaLoja : WebApplicationFactory<Program>
         foreach (var (chave, valor) in _config)
         {
             builder.UseSetting(chave, valor);
+        }
+        if (Servicos is not null)
+        {
+            builder.ConfigureTestServices(Servicos);
         }
     }
 

@@ -17,7 +17,8 @@ public sealed class Vela : Entidade
         Slug = Garantir.Slug(slug, nameof(slug));
         Descricao = Garantir.TextoObrigatorio(descricao, Limites.Descricao, nameof(descricao));
         TipoCera = Enum.IsDefined(tipoCera) ? tipoCera : throw new ArgumentOutOfRangeException(nameof(tipoCera));
-        Ativa = true;
+        // Começa fora da vitrine: só vai à venda depois de ter variação (preço e estoque).
+        Ativa = false;
     }
 
     public Guid CategoriaId { get; private set; }
@@ -71,10 +72,59 @@ public sealed class Vela : Entidade
         return variacao;
     }
 
-    public ImagemVela AdicionarImagem(string url, string textoAlternativo)
+    /// <summary>Limite de fotos por vela (evita abuso de armazenamento e páginas pesadas).</summary>
+    public const int MaximoDeImagens = 10;
+
+    public ImagemVela AdicionarImagem(string idExterno, string textoAlternativo)
     {
-        var imagem = new ImagemVela(Id, url, textoAlternativo, _imagens.Count);
+        if (_imagens.Count >= MaximoDeImagens)
+        {
+            throw new RegraDeNegocioException($"Cada vela pode ter no máximo {MaximoDeImagens} fotos.");
+        }
+
+        var ordem = _imagens.Count == 0 ? 0 : _imagens.Max(i => i.Ordem) + 1;
+        var imagem = new ImagemVela(Id, idExterno, textoAlternativo, ordem);
         _imagens.Add(imagem);
         return imagem;
+    }
+
+    public ImagemVela RemoverImagem(Guid imagemId)
+    {
+        var imagem = _imagens.Find(i => i.Id == imagemId) ?? throw new RegraDeNegocioException("Foto não encontrada nesta vela.");
+        _imagens.Remove(imagem);
+        Renumerar();
+        return imagem;
+    }
+
+    /// <summary>Move a foto uma posição para frente (-1) ou para trás (+1). A primeira é a foto principal.</summary>
+    public void MoverImagem(Guid imagemId, int direcao)
+    {
+        var ordenadas = _imagens.OrderBy(i => i.Ordem).ToList();
+        var indice = ordenadas.FindIndex(i => i.Id == imagemId);
+        if (indice < 0)
+        {
+            throw new RegraDeNegocioException("Foto não encontrada nesta vela.");
+        }
+
+        var destino = indice + Math.Sign(direcao);
+        if (destino < 0 || destino >= ordenadas.Count)
+        {
+            return;
+        }
+
+        (ordenadas[indice], ordenadas[destino]) = (ordenadas[destino], ordenadas[indice]);
+        for (var i = 0; i < ordenadas.Count; i++)
+        {
+            ordenadas[i].DefinirOrdem(i);
+        }
+    }
+
+    private void Renumerar()
+    {
+        var ordem = 0;
+        foreach (var imagem in _imagens.OrderBy(i => i.Ordem))
+        {
+            imagem.DefinirOrdem(ordem++);
+        }
     }
 }

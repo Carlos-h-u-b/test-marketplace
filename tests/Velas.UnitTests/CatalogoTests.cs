@@ -20,17 +20,17 @@ public class CatalogoTests
         Assert.Throws<ArgumentException>(() => new Categoria("Aromáticas", slug));
 
     [Theory]
-    [InlineData("http://cdn.exemplo.com/a.jpg")]
+    [InlineData("https://cdn.exemplo.com/a.jpg")]
     [InlineData("javascript:alert(1)")]
-    [InlineData("/imagens/a.jpg")]
-    [InlineData("file:///etc/passwd")]
-    [InlineData("data:image/svg+xml,<svg onload=alert(1)>")]
-    public void Imagem_so_aceita_url_https_absoluta(string url) =>
-        Assert.Throws<ArgumentException>(() => NovaVela().AdicionarImagem(url, "Foto"));
+    [InlineData("../../etc/passwd")]
+    [InlineData("0193C3F0000070008000000000000001")]
+    [InlineData("0193c3f000007000800000000000000")]
+    public void Foto_so_aceita_id_do_servico_de_imagens(string id) =>
+        Assert.Throws<ArgumentException>(() => NovaVela().AdicionarImagem(id, "Foto"));
 
     [Fact]
-    public void Imagem_https_e_aceita() =>
-        Assert.Equal("https://cdn.exemplo.com/a.jpg", NovaVela().AdicionarImagem("https://cdn.exemplo.com/a.jpg", "Foto").Url);
+    public void Foto_com_id_valido_e_aceita() =>
+        Assert.Equal("0193c3f0000070008000000000000001", NovaVela().AdicionarImagem("0193c3f0000070008000000000000001", "Foto").IdExterno);
 
     [Theory]
     [InlineData(0, 10)]

@@ -1,23 +1,30 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Velas.Application.Catalogo;
 using Velas.Application.Comum;
+using Velas.Application.Imagens;
 using Velas.Domain.Auditoria;
 using Velas.Domain.Catalogo;
 using Velas.Domain.Comum;
 using Velas.Infrastructure.Dados;
+using Velas.Imagens.Contratos;
 
 namespace Velas.Infrastructure.Catalogo;
 
-internal sealed class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
+internal sealed partial class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
 {
     private readonly VelasDbContext _db;
     private readonly TimeProvider _relogio;
+    private readonly IArmazenamentoDeImagens _imagens;
+    private readonly ILogger<ServicoDeCatalogoAdmin> _log;
 
-    public ServicoDeCatalogoAdmin(VelasDbContext db, TimeProvider relogio)
+    public ServicoDeCatalogoAdmin(VelasDbContext db, TimeProvider relogio, IArmazenamentoDeImagens imagens, ILogger<ServicoDeCatalogoAdmin> log)
     {
         _db = db;
         _relogio = relogio;
+        _imagens = imagens;
+        _log = log;
     }
 
     // ---------- Consultas (somente leitura, sem rastreamento) ----------
@@ -30,7 +37,11 @@ internal sealed class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
             .Where(x => x.Estoque - x.EstoqueReservado <= x.EstoqueMinimo)
             .Join(_db.Velas, x => x.VelaId, v => v.Id, (x, v) => new
             {
-                VelaId = v.Id, Vela = v.Nome, x.Sku, Disponivel = x.Estoque - x.EstoqueReservado, Minimo = x.EstoqueMinimo,
+                VelaId = v.Id,
+                Vela = v.Nome,
+                x.Sku,
+                Disponivel = x.Estoque - x.EstoqueReservado,
+                Minimo = x.EstoqueMinimo,
             })
             .OrderBy(x => x.Disponivel).ThenBy(x => x.Vela).Take(50)
             .ToListAsync(ct);
@@ -61,7 +72,8 @@ internal sealed class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
 
     public async Task<VelaDetalhe?> VelaAsync(Guid id, CancellationToken ct = default)
     {
-        var vela = await _db.Velas.AsNoTracking().Include(v => v.Variacoes).SingleOrDefaultAsync(v => v.Id == id, ct);
+        var vela = await _db.Velas.AsNoTracking().Include(v => v.Variacoes).Include(v => v.Imagens)
+            .AsSplitQuery().SingleOrDefaultAsync(v => v.Id == id, ct);
         if (vela is null)
         {
             return null;
@@ -74,7 +86,10 @@ internal sealed class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
                 x.Id, x.AromaId, NomeDoAroma(aromas, x.AromaId), x.Tamanho, x.Sku,
                 x.PrecoCentavos, x.Estoque, x.EstoqueReservado, x.EstoqueMinimo, x.PesoGramas, x.TempoQueimaHoras))
             .ToList();
-        return new VelaDetalhe(vela.Id, vela.CategoriaId, vela.Nome, vela.Slug, vela.Descricao, vela.TipoCera, vela.Ativa, vela.Destaque, variacoes);
+        var imagens = vela.Imagens.OrderBy(i => i.Ordem)
+            .Select(i => new ImagemDetalhe(i.Id, i.IdExterno, i.TextoAlternativo, i.Ordem))
+            .ToList();
+        return new VelaDetalhe(vela.Id, vela.CategoriaId, vela.Nome, vela.Slug, vela.Descricao, vela.TipoCera, vela.Ativa, vela.Destaque, variacoes, imagens);
     }
 
     private static string? NomeDoAroma(Dictionary<Guid, string> aromas, Guid? id) =>
@@ -241,6 +256,192 @@ internal sealed class ServicoDeCatalogoAdmin : IServicoDeCatalogoAdmin
         }, "Já existe uma variação com esse SKU.");
 
     // ---------- Infraestrutura ----------
+
+    // ---------- Fotos ----------
+
+    public async Task<Resultado> AdicionarImagemAsync(Guid adminId, Guid velaId, byte[] arquivo, string textoAlternativo, CancellationToken ct = default)
+    {
+        if (!_imagens.Configurado)
+        {
+            return Resultado.Falha("O envio de fotos ainda não foi configurado (serviço de imagens).");
+        }
+
+        var (imagem, erro) = ValidadorDeImagem.Validar(arquivo);
+        if (imagem is null)
+        {
+            return Resultado.Falha(erro!);
+        }
+
+        // Primeira barreira na própria loja; o serviço de imagens confere tudo de novo.
+        var vela = await _db.Velas.AsNoTracking().Include(v => v.Imagens).SingleOrDefaultAsync(v => v.Id == velaId, ct);
+        if (vela is null)
+        {
+            return Resultado.Falha("Registro não encontrado. Ele pode ter sido excluído.");
+        }
+        if (vela.Imagens.Count >= Vela.MaximoDeImagens)
+        {
+            return Resultado.Falha($"Cada vela pode ter no máximo {Vela.MaximoDeImagens} fotos.");
+        }
+        if (string.IsNullOrWhiteSpace(textoAlternativo) || textoAlternativo.Length > Limites.TextoAlternativo)
+        {
+            return Resultado.Falha("Descreva a foto em até 200 caracteres (ajuda clientes com deficiência visual e o Google).");
+        }
+
+        FotoArmazenada armazenada;
+        try
+        {
+            // Vai o arquivo como chegou: a orientação da câmera ainda está nele. O serviço regrava e descarta o resto.
+            armazenada = await _imagens.EnviarAsync(arquivo, ct);
+        }
+        catch (FalhaNoServicoDeImagensException)
+        {
+            return Resultado.Falha("Não foi possível enviar a foto agora. Tente de novo em instantes.");
+        }
+
+        var resultado = await Executar(async () =>
+        {
+            var rastreada = await _db.Velas.Include(v => v.Imagens).SingleOrDefaultAsync(v => v.Id == velaId, ct) ?? throw new NaoEncontrado();
+            var nova = rastreada.AdicionarImagem(armazenada.Id, textoAlternativo);
+            _db.Imagens.Add(nova);
+            Auditar(adminId, "criar", "imagem", nova.Id,
+                $"vela: {rastreada.Nome}; foto {armazenada.Id}; {armazenada.Largura}×{armazenada.Altura}; {armazenada.Bytes / 1024} KB");
+            await _db.SaveChangesAsync(ct);
+            return nova.Id;
+        });
+
+        if (!resultado.Sucesso)
+        {
+            // Não deixa foto órfã no serviço de imagens se a gravação no banco falhou.
+            await ExcluirRemotaAsync(armazenada.Id);
+        }
+        return resultado;
+    }
+
+    public Task<Resultado> AlterarTextoDaImagemAsync(Guid adminId, Guid velaId, Guid imagemId, string textoAlternativo, CancellationToken ct = default) =>
+        Executar(async () =>
+        {
+            var imagem = await _db.Imagens.SingleOrDefaultAsync(i => i.Id == imagemId && i.VelaId == velaId, ct) ?? throw new NaoEncontrado();
+            var antes = imagem.TextoAlternativo;
+            imagem.AlterarTextoAlternativo(textoAlternativo);
+            Auditar(adminId, "alterar", "imagem", imagem.Id, $"texto: {antes} → {imagem.TextoAlternativo}");
+            await _db.SaveChangesAsync(ct);
+            return imagem.Id;
+        });
+
+    public Task<Resultado> MoverImagemAsync(Guid adminId, Guid velaId, Guid imagemId, int direcao, CancellationToken ct = default) =>
+        Executar(async () =>
+        {
+            var vela = await _db.Velas.Include(v => v.Imagens).SingleOrDefaultAsync(v => v.Id == velaId, ct) ?? throw new NaoEncontrado();
+            vela.MoverImagem(imagemId, direcao);
+            Auditar(adminId, "reordenar", "imagem", imagemId, $"vela: {vela.Nome}");
+            await _db.SaveChangesAsync(ct);
+            return imagemId;
+        });
+
+    public async Task<Resultado> ExcluirImagemAsync(Guid adminId, Guid velaId, Guid imagemId, CancellationToken ct = default)
+    {
+        string? idExterno = null;
+        var resultado = await Executar(async () =>
+        {
+            var vela = await _db.Velas.Include(v => v.Imagens).SingleOrDefaultAsync(v => v.Id == velaId, ct) ?? throw new NaoEncontrado();
+            var imagem = vela.RemoverImagem(imagemId);
+            _db.Imagens.Remove(imagem);
+            idExterno = imagem.IdExterno;
+            Auditar(adminId, "excluir", "imagem", imagemId, $"vela: {vela.Nome}; texto: {imagem.TextoAlternativo}");
+            await _db.SaveChangesAsync(ct);
+            return imagemId;
+        });
+
+        // Primeiro sai do banco (some da loja na hora), depois do serviço de imagens.
+        if (resultado.Sucesso && idExterno is not null)
+        {
+            await ExcluirRemotaAsync(idExterno);
+        }
+        return resultado;
+    }
+
+    private async Task ExcluirRemotaAsync(string idExterno)
+    {
+        try
+        {
+            await _imagens.ExcluirAsync(idExterno, CancellationToken.None);
+        }
+        catch (FalhaNoServicoDeImagensException)
+        {
+            LogFotoOrfa(_log, idExterno);
+        }
+    }
+
+    public async Task<BibliotecaDeFotos> BibliotecaAsync(CancellationToken ct = default)
+    {
+        if (!_imagens.Configurado)
+        {
+            return new BibliotecaDeFotos([], null, "O serviço de imagens ainda não foi configurado.");
+        }
+
+        IReadOnlyList<FotoListada> noServico;
+        UsoDoDisco uso;
+        try
+        {
+            noServico = await _imagens.ListarTodasAsync(ct);
+            uso = await _imagens.UsoAsync(ct);
+        }
+        catch (FalhaNoServicoDeImagensException)
+        {
+            return new BibliotecaDeFotos([], null, "O serviço de imagens não respondeu. Tente de novo em instantes.");
+        }
+
+        var emUso = await _db.Imagens.AsNoTracking()
+            .Join(_db.Velas, i => i.VelaId, v => v.Id, (i, v) => new { i.IdExterno, VelaId = v.Id, Vela = v.Nome, i.TextoAlternativo })
+            .ToDictionaryAsync(x => x.IdExterno, ct);
+        var limite = _relogio.GetUtcNow() - IdadeMinimaDeOrfa;
+
+        var fotos = noServico
+            .Select(f => emUso.TryGetValue(f.Id, out var u)
+                ? new FotoDaBiblioteca(f.Id, f.CriadaEm, f.Bytes, u.VelaId, u.Vela, u.TextoAlternativo, false)
+                : new FotoDaBiblioteca(f.Id, f.CriadaEm, f.Bytes, null, null, null, f.CriadaEm < limite))
+            .OrderByDescending(f => f.CriadaEm)
+            .ToList();
+        return new BibliotecaDeFotos(fotos, uso, null);
+    }
+
+    /// <summary>Uma foto recém-enviada ainda pode estar sendo gravada no banco: só vira órfã depois disso.</summary>
+    private static readonly TimeSpan IdadeMinimaDeOrfa = TimeSpan.FromHours(24);
+
+    public async Task<Resultado> ExcluirFotoOrfaAsync(Guid adminId, string idExterno, CancellationToken ct = default)
+    {
+        if (!ImagemVela.IdValido(idExterno))
+        {
+            return Resultado.Falha("Foto inválida.");
+        }
+        if (await _db.Imagens.AnyAsync(i => i.IdExterno == idExterno, ct))
+        {
+            return Resultado.Falha("Esta foto está em uma vela. Exclua pela página da vela.");
+        }
+
+        var biblioteca = await BibliotecaAsync(ct);
+        var foto = biblioteca.Fotos.FirstOrDefault(f => f.IdExterno == idExterno);
+        if (foto is null || !foto.Orfa)
+        {
+            return Resultado.Falha("Só é possível apagar fotos sem vela há mais de 24 horas.");
+        }
+
+        try
+        {
+            await _imagens.ExcluirAsync(idExterno, ct);
+        }
+        catch (FalhaNoServicoDeImagensException)
+        {
+            return Resultado.Falha("O serviço de imagens não respondeu. Tente de novo em instantes.");
+        }
+
+        _db.Auditoria.Add(new RegistroDeAuditoria(adminId, "excluir", "foto órfã", Guid.ParseExact(idExterno, "N"), $"foto {idExterno}; {foto.Bytes / 1024} KB", _relogio.GetUtcNow()));
+        await _db.SaveChangesAsync(ct);
+        return Resultado.Ok();
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Foto {IdExterno} não pôde ser apagada do serviço de imagens; apague manualmente.")]
+    private static partial void LogFotoOrfa(ILogger logger, string idExterno);
 
     private void Auditar(Guid adminId, string acao, string entidade, Guid entidadeId, string detalhes) =>
         _db.Auditoria.Add(new RegistroDeAuditoria(adminId, acao, entidade, entidadeId, detalhes, _relogio.GetUtcNow()));
