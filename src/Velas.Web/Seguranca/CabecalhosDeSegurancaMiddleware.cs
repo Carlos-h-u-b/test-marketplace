@@ -36,9 +36,20 @@ internal sealed class CabecalhosDeSegurancaMiddleware
             h["Cross-Origin-Resource-Policy"] = "same-origin";
             // Desativa o filtro XSS legado, que pode ser explorado; a proteção real é a CSP.
             h.XXSSProtection = "0";
+            if (AreaPrivada(contexto.Request.Path))
+            {
+                // Painel e telas de conta: nada fica em cache (navegador, proxy ou CDN) nem é indexado.
+                h.CacheControl = "no-store";
+                h.Pragma = "no-cache";
+                h["X-Robots-Tag"] = "noindex, nofollow";
+            }
             return Task.CompletedTask;
         });
 
         return _proximo(contexto);
     }
+
+    internal static bool AreaPrivada(PathString caminho) =>
+        caminho.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase) ||
+        caminho.StartsWithSegments("/Account", StringComparison.OrdinalIgnoreCase);
 }

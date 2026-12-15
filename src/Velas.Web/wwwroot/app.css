@@ -116,3 +116,89 @@ h1:focus {
     right: 0.75rem;
     top: 0.5rem;
 }
+
+/* Painel administrativo */
+.admin {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+}
+
+.admin-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 10rem;
+}
+
+.admin-menu a {
+    color: inherit;
+}
+
+.admin-menu a.active {
+    font-weight: 600;
+}
+
+.admin-conteudo {
+    flex: 1;
+    min-width: 0;
+}
+
+.admin-conteudo label {
+    display: block;
+    max-width: 32rem;
+    margin-bottom: 0.75rem;
+}
+
+.admin-conteudo input, .admin-conteudo select, .admin-conteudo textarea {
+    display: block;
+    width: 100%;
+    padding: 0.4rem;
+    margin-top: 0.25rem;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+.tabela {
+    border-collapse: collapse;
+    width: 100%;
+    margin-bottom: 1.5rem;
+}
+
+.tabela th, .tabela td {
+    text-align: left;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid #eadfd3;
+}
+
+.aviso {
+    padding: 0.6rem 0.8rem;
+    border-radius: 4px;
+}
+
+.aviso-ok {
+    background: #e7f5ea;
+}
+
+.aviso-erro {
+    background: #fdecec;
+    color: #8a1414;
+}
+
+.acoes {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.dica {
+    color: #6b5d50;
+}
+
+@media (max-width: 700px) {
+    .admin {
+        flex-direction: column;
+    }
+}

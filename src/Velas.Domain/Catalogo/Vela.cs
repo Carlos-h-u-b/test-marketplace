@@ -35,7 +35,24 @@ public sealed class Vela : Entidade
     public IReadOnlyList<VariacaoVela> Variacoes => _variacoes;
     public IReadOnlyList<ImagemVela> Imagens => _imagens;
 
-    public void Ativar() => Ativa = true;
+    public void AlterarDados(Guid categoriaId, string nome, string slug, string descricao, TipoCera tipoCera)
+    {
+        CategoriaId = categoriaId;
+        Nome = Garantir.TextoObrigatorio(nome, Limites.Nome, nameof(nome));
+        Slug = Garantir.Slug(slug, nameof(slug));
+        Descricao = Garantir.TextoObrigatorio(descricao, Limites.Descricao, nameof(descricao));
+        TipoCera = Enum.IsDefined(tipoCera) ? tipoCera : throw new ArgumentOutOfRangeException(nameof(tipoCera));
+    }
+
+    /// <summary>Põe a vela à venda. Exige ao menos uma variação (é ela que tem preço e estoque).</summary>
+    public void Ativar()
+    {
+        if (_variacoes.Count == 0)
+        {
+            throw new RegraDeNegocioException("Adicione pelo menos uma variação antes de pôr a vela à venda.");
+        }
+        Ativa = true;
+    }
     public void Desativar() => Ativa = false;
     public void DefinirDestaque(bool destaque) => Destaque = destaque;
 
@@ -45,7 +62,7 @@ public sealed class Vela : Entidade
     {
         if (_variacoes.Exists(v => v.AromaId == aromaId && v.Tamanho == tamanho))
         {
-            throw new InvalidOperationException("Já existe uma variação com este aroma e tamanho.");
+            throw new RegraDeNegocioException("Já existe uma variação com este aroma e tamanho.");
         }
 
         var variacao = new VariacaoVela(Id, aromaId, tamanho, sku, precoCentavos, estoque,

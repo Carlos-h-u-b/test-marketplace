@@ -1,0 +1,14 @@
+@inherits ComponentBase
+@if (!string.IsNullOrEmpty(Sucesso))
+{
+    <p class="aviso aviso-ok" role="status">@Sucesso</p>
+}
+@if (!string.IsNullOrEmpty(Erro))
+{
+    <p class="aviso aviso-erro" role="alert">@Erro</p>
+}
+
+@code {
+    [Parameter] public string? Sucesso { get; set; }
+    [Parameter] public string? Erro { get; set; }
+}

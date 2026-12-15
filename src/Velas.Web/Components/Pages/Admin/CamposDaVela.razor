@@ -1,0 +1,27 @@
+@inherits ComponentBase
+
+<label>Categoria
+    <InputSelect @bind-Value="Form.CategoriaId">
+        <option value="">Escolha…</option>
+        @foreach (var c in Categorias)
+        {
+            <option value="@c.Id">@c.Nome</option>
+        }
+    </InputSelect>
+</label>
+<label>Nome <InputText @bind-Value="Form.Nome" /></label>
+<label>Endereço (opcional, gerado a partir do nome) <InputText @bind-Value="Form.Slug" /></label>
+<label>Descrição <InputTextArea @bind-Value="Form.Descricao" rows="5" /></label>
+<label>Cera
+    <InputSelect @bind-Value="Form.TipoCera">
+        @foreach (var t in Enum.GetValues<TipoCera>())
+        {
+            <option value="@t">@t</option>
+        }
+    </InputSelect>
+</label>
+
+@code {
+    [Parameter, EditorRequired] public VelaForm Form { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<CategoriaItem> Categorias { get; set; } = [];
+}

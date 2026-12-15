@@ -232,6 +232,56 @@ namespace Velas.Infrastructure.Dados.Migracoes
                     b.ToTable("usuarios_tokens", "loja");
                 });
 
+            modelBuilder.Entity("Velas.Domain.Auditoria.RegistroDeAuditoria", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Acao")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("acao");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Detalhes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("detalhes");
+
+                    b.Property<string>("Entidade")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("entidade");
+
+                    b.Property<Guid>("EntidadeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entidade_id");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_auditoria");
+
+                    b.HasIndex("CriadoEm")
+                        .HasDatabaseName("ix_auditoria_criado_em");
+
+                    b.HasIndex("Entidade", "EntidadeId")
+                        .HasDatabaseName("ix_auditoria_entidade_entidade_id");
+
+                    b.ToTable("auditoria", "loja");
+                });
+
             modelBuilder.Entity("Velas.Domain.Catalogo.Aroma", b =>
                 {
                     b.Property<Guid>("Id")

@@ -46,7 +46,18 @@ public class CatalogoTests
         var vela = NovaVela();
         vela.AdicionarVariacao(null, Tamanho.M, "SKU-1", 5000, 1, 200, 30);
 
-        Assert.Throws<InvalidOperationException>(() => vela.AdicionarVariacao(null, Tamanho.M, "SKU-2", 5000, 1, 200, 30));
+        Assert.Throws<Velas.Domain.Comum.RegraDeNegocioException>(() => vela.AdicionarVariacao(null, Tamanho.M, "SKU-2", 5000, 1, 200, 30));
+    }
+
+    [Fact]
+    public void Vela_sem_variacao_nao_pode_ser_posta_a_venda()
+    {
+        var vela = NovaVela();
+        Assert.Throws<Velas.Domain.Comum.RegraDeNegocioException>(vela.Ativar);
+
+        vela.AdicionarVariacao(null, Tamanho.M, "SKU-1", 5000, 1, 200, 30);
+        vela.Ativar();
+        Assert.True(vela.Ativa);
     }
 
     [Fact]

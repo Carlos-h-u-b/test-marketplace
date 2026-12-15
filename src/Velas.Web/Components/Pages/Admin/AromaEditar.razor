@@ -1,0 +1,46 @@
+@page "/admin/aromas/{Id:guid}"
+@inject IServicoDeCatalogoAdmin Catalogo
+
+<PageTitle>Editar aroma</PageTitle>
+
+<p><a href="admin/aromas">← Aromas</a></p>
+<h1>Editar aroma</h1>
+<Mensagens Sucesso="@Sucesso" Erro="@Erro" />
+
+@if (encontrado)
+{
+    <EditForm Model="Form" FormName="editar-aroma" OnValidSubmit="Salvar" method="post">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <label>Nome <InputText @bind-Value="Form.Nome" /></label>
+        <label>Família <InputText @bind-Value="Form.Familia" /></label>
+        <button type="submit">Salvar</button>
+    </EditForm>
+}
+else
+{
+    <p>Aroma não encontrado.</p>
+}
+
+@code {
+    private bool encontrado;
+
+    [Parameter] public Guid Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "editar-aroma")]
+    private Aromas.AromaForm Form { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var atual = (await Catalogo.AromasAsync()).FirstOrDefault(a => a.Id == Id);
+        encontrado = atual is not null;
+        if (Form is null && atual is not null)
+        {
+            Form = new() { Nome = atual.Nome, Familia = atual.Familia };
+        }
+        Form ??= new();
+    }
+
+    private async Task Salvar() =>
+        Tratar(await Catalogo.SalvarAromaAsync(AdminId, Id, Form.Nome, Form.Familia), $"admin/aromas/{Id}");
+}

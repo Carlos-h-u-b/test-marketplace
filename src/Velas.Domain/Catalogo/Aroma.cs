@@ -17,4 +17,10 @@ public sealed class Aroma : Entidade
 
     /// <summary>Família olfativa: floral, cítrico, amadeirado, doce...</summary>
     public string Familia { get; private set; }
+
+    public void Alterar(string nome, string familia)
+    {
+        Nome = Garantir.TextoObrigatorio(nome, Limites.Nome, nameof(nome));
+        Familia = Garantir.TextoObrigatorio(familia, Limites.Nome, nameof(familia));
+    }
 }

@@ -42,6 +42,13 @@ public sealed class VariacaoVela : Entidade
     public int EstoqueDisponivel => Estoque - EstoqueReservado;
     public bool EstoqueBaixo => EstoqueDisponivel <= EstoqueMinimo;
 
+    public void AlterarDados(int pesoGramas, int tempoQueimaHoras, int estoqueMinimo)
+    {
+        PesoGramas = Garantir.Positivo(pesoGramas, nameof(pesoGramas));
+        TempoQueimaHoras = Garantir.NaoNegativo(tempoQueimaHoras, nameof(tempoQueimaHoras));
+        EstoqueMinimo = Garantir.NaoNegativo(estoqueMinimo, nameof(estoqueMinimo));
+    }
+
     public void AlterarPreco(int precoCentavos) =>
         PrecoCentavos = Garantir.Positivo(precoCentavos, nameof(precoCentavos));
 
@@ -50,7 +57,7 @@ public sealed class VariacaoVela : Entidade
         Garantir.NaoNegativo(estoque, nameof(estoque));
         if (estoque < EstoqueReservado)
         {
-            throw new InvalidOperationException("O estoque não pode ficar abaixo da quantidade reservada.");
+            throw new RegraDeNegocioException("O estoque não pode ficar abaixo da quantidade reservada.");
         }
         Estoque = estoque;
     }

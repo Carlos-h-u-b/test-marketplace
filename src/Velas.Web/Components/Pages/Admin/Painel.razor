@@ -1,8 +1,40 @@
 @page "/admin"
-@attribute [Authorize(Policy = PoliticasDeAcesso.Admin)]
+@inject IServicoDeCatalogoAdmin Catalogo
 
 <PageTitle>Painel da loja</PageTitle>
 
 <h1>Painel da loja</h1>
 
-<p>Em construção. Esta página só abre para administradores que entraram com autenticação em dois fatores.</p>
+@if (resumo is not null)
+{
+    <p>Velas à venda: <strong>@resumo.VelasAtivas</strong> · Desativadas: @resumo.VelasInativas</p>
+
+    <h2>Estoque baixo</h2>
+    @if (resumo.EstoqueBaixo.Count == 0)
+    {
+        <p>Nenhuma variação com estoque baixo.</p>
+    }
+    else
+    {
+        <table class="tabela">
+            <thead><tr><th>Vela</th><th>SKU</th><th>Disponível</th><th>Mínimo</th></tr></thead>
+            <tbody>
+                @foreach (var item in resumo.EstoqueBaixo)
+                {
+                    <tr>
+                        <td><a href="admin/velas/@item.VelaId">@item.Vela</a></td>
+                        <td>@item.Sku</td>
+                        <td>@item.Disponivel</td>
+                        <td>@item.Minimo</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private ResumoDoPainel? resumo;
+
+    protected override async Task OnInitializedAsync() => resumo = await Catalogo.ResumoAsync();
+}

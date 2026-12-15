@@ -1,0 +1,76 @@
+@page "/admin/velas/{VelaId:guid}/variacoes/{Id:guid}"
+@inject IServicoDeCatalogoAdmin Catalogo
+
+<PageTitle>Alterar variação</PageTitle>
+
+<p><a href="admin/velas/@VelaId">← Voltar para a vela</a></p>
+
+@if (variacao is null)
+{
+    <h1>Variação não encontrada</h1>
+}
+else
+{
+    <h1>@nomeDaVela · @variacao.Tamanho · @(variacao.Aroma ?? "sem aroma")</h1>
+    <p>SKU @variacao.Sku · reservado em pedidos: @variacao.EstoqueReservado</p>
+    <Mensagens Erro="@Erro" />
+
+    <EditForm Model="Form" FormName="alterar-variacao" OnValidSubmit="Salvar" method="post">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <label>Preço (R$) <InputText @bind-Value="Form.Preco" inputmode="decimal" /></label>
+        <label>Estoque <InputNumber @bind-Value="Form.Estoque" /></label>
+        <label>Avisar quando o estoque chegar a <InputNumber @bind-Value="Form.EstoqueMinimo" /></label>
+        <label>Peso (g) <InputNumber @bind-Value="Form.PesoGramas" /></label>
+        <label>Tempo de queima (h) <InputNumber @bind-Value="Form.TempoQueimaHoras" /></label>
+        <button type="submit">Salvar</button>
+    </EditForm>
+}
+
+@code {
+    private VariacaoDetalhe? variacao;
+    private string? nomeDaVela;
+
+    [Parameter] public Guid VelaId { get; set; }
+    [Parameter] public Guid Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "alterar-variacao")]
+    private AlteracaoForm Form { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var vela = await Catalogo.VelaAsync(VelaId);
+        nomeDaVela = vela?.Nome;
+        variacao = vela?.Variacoes.FirstOrDefault(v => v.Id == Id);
+        if (Form is null && variacao is not null)
+        {
+            Form = new()
+            {
+                Preco = Dinheiro.ParaEdicao(variacao.PrecoCentavos),
+                Estoque = variacao.Estoque,
+                EstoqueMinimo = variacao.EstoqueMinimo,
+                PesoGramas = variacao.PesoGramas,
+                TempoQueimaHoras = variacao.TempoQueimaHoras,
+            };
+        }
+        Form ??= new();
+    }
+
+    private async Task Salvar()
+    {
+        if (variacao is null)
+        {
+            return;
+        }
+        if (Dinheiro.ParaCentavos(Form.Preco) is not { } centavos)
+        {
+            Erro = "Preço inválido. Use o formato 59,90.";
+            return;
+        }
+
+        // A variação é buscada pela vela da URL: não dá para alterar variação de outra vela trocando o id.
+        Tratar(await Catalogo.AlterarVariacaoAsync(AdminId, variacao.Id, new AlteracaoDeVariacao(
+            centavos, Form.Estoque, Form.PesoGramas, Form.TempoQueimaHoras, Form.EstoqueMinimo)),
+            $"admin/velas/{VelaId}");
+    }
+}

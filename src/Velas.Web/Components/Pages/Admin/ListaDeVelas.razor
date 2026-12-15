@@ -1,0 +1,37 @@
+@page "/admin/velas"
+@inject IServicoDeCatalogoAdmin Catalogo
+
+<PageTitle>Velas</PageTitle>
+
+<h1>Velas</h1>
+<Mensagens Sucesso="@Sucesso" Erro="@Erro" />
+<p><a class="botao" href="admin/velas/nova">Nova vela</a></p>
+
+@if (velas.Count == 0)
+{
+    <p>Nenhuma vela cadastrada ainda.</p>
+}
+else
+{
+    <table class="tabela">
+        <thead><tr><th>Nome</th><th>Categoria</th><th>Situação</th><th>Variações</th><th>Estoque</th></tr></thead>
+        <tbody>
+            @foreach (var v in velas)
+            {
+                <tr>
+                    <td><a href="admin/velas/@v.Id">@v.Nome</a>@(v.Destaque ? " ★" : "")</td>
+                    <td>@v.Categoria</td>
+                    <td>@(v.Ativa ? "À venda" : "Desativada")</td>
+                    <td>@v.Variacoes</td>
+                    <td>@v.EstoqueTotal</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IReadOnlyList<VelaItem> velas = [];
+
+    protected override async Task OnInitializedAsync() => velas = await Catalogo.VelasAsync();
+}

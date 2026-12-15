@@ -1,0 +1,74 @@
+@page "/admin/aromas"
+@inject IServicoDeCatalogoAdmin Catalogo
+
+<PageTitle>Aromas</PageTitle>
+
+<h1>Aromas</h1>
+<Mensagens Sucesso="@Sucesso" Erro="@Erro" />
+
+<form method="post" @formname="excluir-aroma" @onsubmit="Excluir">
+    <AntiforgeryToken />
+    <table class="tabela">
+        <thead><tr><th>Nome</th><th>Família</th><th>Variações</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var a in aromas)
+            {
+                <tr>
+                    <td><a href="admin/aromas/@a.Id">@a.Nome</a></td>
+                    <td>@a.Familia</td>
+                    <td>@a.TotalVariacoes</td>
+                    <td><button type="submit" name="ExcluirId" value="@a.Id" class="link">Excluir</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</form>
+
+<h2>Novo aroma</h2>
+<EditForm Model="Novo" FormName="novo-aroma" OnValidSubmit="Criar" method="post">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <label>Nome <InputText @bind-Value="Novo.Nome" /></label>
+    <label>Família (ex.: floral, cítrico, amadeirado) <InputText @bind-Value="Novo.Familia" /></label>
+    <button type="submit">Criar</button>
+</EditForm>
+
+@code {
+    private IReadOnlyList<AromaItem> aromas = [];
+
+    [SupplyParameterFromForm(FormName = "novo-aroma")]
+    private AromaForm Novo { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "excluir-aroma")]
+    private Guid? ExcluirId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Novo ??= new();
+        aromas = await Catalogo.AromasAsync();
+    }
+
+    private async Task Criar()
+    {
+        Tratar(await Catalogo.SalvarAromaAsync(AdminId, null, Novo.Nome, Novo.Familia), "admin/aromas");
+        aromas = await Catalogo.AromasAsync();
+    }
+
+    private async Task Excluir()
+    {
+        if (ExcluirId is { } id)
+        {
+            Tratar(await Catalogo.ExcluirAromaAsync(AdminId, id), "admin/aromas", 2);
+            aromas = await Catalogo.AromasAsync();
+        }
+    }
+
+    public sealed class AromaForm
+    {
+        [Required(ErrorMessage = "Informe o nome."), StringLength(Limites.Nome)]
+        public string Nome { get; set; } = "";
+
+        [Required(ErrorMessage = "Informe a família."), StringLength(Limites.Nome)]
+        public string Familia { get; set; } = "";
+    }
+}

@@ -1,0 +1,175 @@
+@page "/admin/velas/{Id:guid}"
+@inject IServicoDeCatalogoAdmin Catalogo
+
+<PageTitle>@(vela?.Nome ?? "Vela")</PageTitle>
+
+<p><a href="admin/velas">← Velas</a></p>
+
+@if (vela is null)
+{
+    <h1>Vela não encontrada</h1>
+}
+else
+{
+    <h1>@vela.Nome</h1>
+    <Mensagens Sucesso="@Sucesso" Erro="@Erro" />
+
+    <form method="post" @formname="situacao-vela" @onsubmit="AlterarSituacao" class="acoes">
+        <AntiforgeryToken />
+        <span>Situação: <strong>@(vela.Ativa ? "à venda" : "desativada")</strong>@(vela.Destaque ? " · em destaque" : "")</span>
+        @if (vela.Ativa)
+        {
+            <button type="submit" name="Acao" value="desativar">Desativar</button>
+        }
+        else
+        {
+            <button type="submit" name="Acao" value="ativar">Ativar</button>
+        }
+        <button type="submit" name="Acao" value="@(vela.Destaque ? "sem-destaque" : "destaque")">
+            @(vela.Destaque ? "Tirar do destaque" : "Destacar na vitrine")
+        </button>
+    </form>
+
+    <h2>Variações</h2>
+    @if (vela.Variacoes.Count == 0)
+    {
+        <p>Nenhuma variação. A vela só pode ser ativada depois de ter pelo menos uma.</p>
+    }
+    else
+    {
+        <table class="tabela">
+            <thead><tr><th>SKU</th><th>Tamanho</th><th>Aroma</th><th>Preço</th><th>Estoque</th><th>Reservado</th><th>Mínimo</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var v in vela.Variacoes)
+                {
+                    <tr>
+                        <td>@v.Sku</td>
+                        <td>@v.Tamanho</td>
+                        <td>@(v.Aroma ?? "Sem aroma")</td>
+                        <td>@Dinheiro.Formatar(v.PrecoCentavos)</td>
+                        <td>@v.Estoque</td>
+                        <td>@v.EstoqueReservado</td>
+                        <td>@v.EstoqueMinimo</td>
+                        <td><a href="admin/velas/@Id/variacoes/@v.Id">Alterar</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <h2>Nova variação</h2>
+    <EditForm Model="NovaVar" FormName="nova-variacao" OnValidSubmit="AdicionarVariacao" method="post">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <label>Tamanho
+            <InputSelect @bind-Value="NovaVar.Tamanho">
+                @foreach (var t in Enum.GetValues<Tamanho>())
+                {
+                    <option value="@t">@t</option>
+                }
+            </InputSelect>
+        </label>
+        <label>Aroma
+            <InputSelect @bind-Value="NovaVar.AromaId">
+                <option value="">Sem aroma</option>
+                @foreach (var a in aromas)
+                {
+                    <option value="@a.Id">@a.Nome</option>
+                }
+            </InputSelect>
+        </label>
+        <label>SKU (código único) <InputText @bind-Value="NovaVar.Sku" /></label>
+        <label>Preço (R$) <InputText @bind-Value="NovaVar.Preco" inputmode="decimal" placeholder="59,90" /></label>
+        <label>Estoque <InputNumber @bind-Value="NovaVar.Estoque" /></label>
+        <label>Avisar quando o estoque chegar a <InputNumber @bind-Value="NovaVar.EstoqueMinimo" /></label>
+        <label>Peso (g) <InputNumber @bind-Value="NovaVar.PesoGramas" /></label>
+        <label>Tempo de queima (h) <InputNumber @bind-Value="NovaVar.TempoQueimaHoras" /></label>
+        <button type="submit">Adicionar variação</button>
+    </EditForm>
+
+    <h2>Dados da vela</h2>
+    <EditForm Model="Dados" FormName="editar-vela" OnValidSubmit="SalvarDados" method="post">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <CamposDaVela Form="Dados" Categorias="categorias" />
+        <button type="submit">Salvar dados</button>
+    </EditForm>
+}
+
+@code {
+    private VelaDetalhe? vela;
+    private IReadOnlyList<CategoriaItem> categorias = [];
+    private IReadOnlyList<AromaItem> aromas = [];
+
+    [Parameter] public Guid Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "editar-vela")]
+    private VelaForm Dados { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "nova-variacao")]
+    private VariacaoForm NovaVar { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "situacao-vela")]
+    private string? Acao { get; set; }
+
+    private string Aqui => $"admin/velas/{Id}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        vela = await Catalogo.VelaAsync(Id);
+        categorias = await Catalogo.CategoriasAsync();
+        aromas = await Catalogo.AromasAsync();
+        NovaVar ??= new();
+        if (Dados is null && vela is not null)
+        {
+            Dados = new()
+            {
+                CategoriaId = vela.CategoriaId,
+                Nome = vela.Nome,
+                Slug = vela.Slug,
+                Descricao = vela.Descricao,
+                TipoCera = vela.TipoCera,
+            };
+        }
+        Dados ??= new();
+    }
+
+    private async Task AlterarSituacao()
+    {
+        var r = Acao switch
+        {
+            "ativar" => await Catalogo.DefinirVelaAtivaAsync(AdminId, Id, true),
+            "desativar" => await Catalogo.DefinirVelaAtivaAsync(AdminId, Id, false),
+            "destaque" => await Catalogo.DefinirDestaqueAsync(AdminId, Id, true),
+            "sem-destaque" => await Catalogo.DefinirDestaqueAsync(AdminId, Id, false),
+            _ => Resultado.Falha("Ação inválida."),
+        };
+        await Concluir(r);
+    }
+
+    private async Task AdicionarVariacao()
+    {
+        if (Dinheiro.ParaCentavos(NovaVar.Preco) is not { } centavos)
+        {
+            Erro = "Preço inválido. Use o formato 59,90.";
+            return;
+        }
+
+        await Concluir(await Catalogo.AdicionarVariacaoAsync(AdminId, Id, new NovaVariacao(
+            NovaVar.AromaId, NovaVar.Tamanho, NovaVar.Sku, centavos, NovaVar.Estoque,
+            NovaVar.PesoGramas, NovaVar.TempoQueimaHoras, NovaVar.EstoqueMinimo)));
+    }
+
+    private async Task SalvarDados() =>
+        await Concluir(await Catalogo.SalvarVelaAsync(AdminId, Id,
+            new DadosDaVela(Dados.CategoriaId!.Value, Dados.Nome, Dados.Slug, Dados.Descricao, Dados.TipoCera)));
+
+    private async Task Concluir(Resultado r)
+    {
+        Tratar(r, Aqui);
+        if (!r.Sucesso)
+        {
+            vela = await Catalogo.VelaAsync(Id);
+        }
+    }
+}

@@ -1,0 +1,19 @@
+@inherits LayoutComponentBase
+@layout MainLayout
+
+<HeadContent>
+    <meta name="robots" content="noindex, nofollow" />
+</HeadContent>
+
+<div class="admin">
+    <nav class="admin-menu" aria-label="Menu do painel">
+        <NavLink href="admin" Match="NavLinkMatch.All">Resumo</NavLink>
+        <NavLink href="admin/velas">Velas</NavLink>
+        <NavLink href="admin/categorias">Categorias</NavLink>
+        <NavLink href="admin/aromas">Aromas</NavLink>
+        <NavLink href="admin/auditoria">Auditoria</NavLink>
+    </nav>
+    <section class="admin-conteudo">
+        @Body
+    </section>
+</div>

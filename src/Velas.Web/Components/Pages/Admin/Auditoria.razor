@@ -1,0 +1,29 @@
+@page "/admin/auditoria"
+@inject IServicoDeCatalogoAdmin Catalogo
+
+<PageTitle>Auditoria</PageTitle>
+
+<h1>Auditoria</h1>
+<p>Últimas 200 alterações feitas no painel. Este registro não pode ser editado nem apagado pela aplicação.</p>
+
+<table class="tabela">
+    <thead><tr><th>Quando (UTC)</th><th>Quem</th><th>Ação</th><th>O quê</th><th>Detalhes</th></tr></thead>
+    <tbody>
+        @foreach (var r in registros)
+        {
+            <tr>
+                <td>@r.Quando.ToString("dd/MM/yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)</td>
+                <td>@(r.EmailDoUsuario ?? r.UsuarioId.ToString())</td>
+                <td>@r.Acao</td>
+                <td>@r.Entidade</td>
+                <td>@r.Detalhes</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private IReadOnlyList<RegistroItem> registros = [];
+
+    protected override async Task OnInitializedAsync() => registros = await Catalogo.AuditoriaAsync(200);
+}
