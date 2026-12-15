@@ -90,7 +90,7 @@ Cupons de desconto, integração com Correios/Melhor Envio, compra sem cadastro,
 | ORM | **Entity Framework Core** + provedor **Npgsql** | Modelo em classes C#, migrações versionadas no repositório, LINQ tipado. |
 | Autenticação | **ASP.NET Core Identity** + login com Google | Cadastro, senha com hash, confirmação de e-mail e papéis cliente/admin já prontos. |
 | Pagamentos | **Mercado Pago** (SDK oficial .NET, Checkout Transparente ou Checkout Pro) | Pix, cartão e boleto no Brasil, com o dinheiro caindo direto na conta da loja. |
-| Imagens | **Cloudinary** (SDK .NET) ou armazenamento S3 compatível | Upload, redimensionamento e CDN. |
+| Imagens | **Serviço próprio** (`Velas.Imagens`, em proposta) | Upload, redimensionamento e entrega na própria VPS. Ver [servico-de-imagens.md](servico-de-imagens.md). |
 | E-mail | **Resend** ou **SendGrid** (SDKs .NET) | E-mails transacionais com templates Razor. |
 | Tarefas agendadas | **Hangfire** (persistido no Postgres) | Expirar pedidos não pagos, reprocessar webhooks, enviar e-mails em segundo plano. |
 | Busca | Busca full-text do **Postgres** via EF Core | Mais que suficiente para o catálogo de uma loja. |
