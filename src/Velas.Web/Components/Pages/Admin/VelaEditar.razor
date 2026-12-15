@@ -1,0 +1,198 @@
+@page "/admin/velas/nova"
+@page "/admin/velas/{Id:guid}"
+
+<PageTitle>@(Nova ? "Nova vela" : vela?.Nome ?? "Vela")</PageTitle>
+
+<MudLink Href="admin/velas" Class="mb-2 d-inline-block">← Velas</MudLink>
+
+@if (carregando)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (!Nova && vela is null)
+{
+    <MudAlert Severity="Severity.Warning">Vela não encontrada.</MudAlert>
+}
+else
+{
+    <MudText Typo="Typo.h4" GutterBottom="true">@(Nova ? "Nova vela" : vela!.Nome)</MudText>
+
+    @if (vela is not null)
+    {
+        <MudPaper Outlined="true" Class="pa-4 mb-6">
+            <div class="d-flex flex-wrap gap-6 align-center">
+                <MudSwitch T="bool" Value="vela.Ativa" ValueChanged="DefinirAtiva" Color="Color.Success" Disabled="Ocupado"
+                           Label="@(vela.Ativa ? "À venda" : "Desativada")" />
+                <MudSwitch T="bool" Value="vela.Destaque" ValueChanged="DefinirDestaque" Color="Color.Secondary" Disabled="Ocupado"
+                           Label="Destaque na vitrine" />
+            </div>
+            @if (vela.Variacoes.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mt-2">Adicione pelo menos uma variação para poder pôr a vela à venda.</MudText>
+            }
+        </MudPaper>
+
+        <div class="d-flex align-center justify-space-between mb-2">
+            <MudText Typo="Typo.h6">Variações</MudText>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NovaVariacao">Nova variação</MudButton>
+        </div>
+        <MudTable Items="vela.Variacoes" Dense="true" Hover="true" Outlined="true" Elevation="0" Class="mb-6">
+            <HeaderContent>
+                <MudTh>SKU</MudTh><MudTh>Tamanho</MudTh><MudTh>Aroma</MudTh><MudTh>Preço</MudTh>
+                <MudTh>Estoque</MudTh><MudTh>Reservado</MudTh><MudTh>Mínimo</MudTh><MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="SKU">@context.Sku</MudTd>
+                <MudTd DataLabel="Tamanho">@context.Tamanho</MudTd>
+                <MudTd DataLabel="Aroma">@(context.Aroma ?? "Sem aroma")</MudTd>
+                <MudTd DataLabel="Preço">@Dinheiro.Formatar(context.PrecoCentavos)</MudTd>
+                <MudTd DataLabel="Estoque">
+                    @context.Estoque
+                    @if (context.Estoque - context.EstoqueReservado <= context.EstoqueMinimo)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">baixo</MudChip>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Reservado">@context.EstoqueReservado</MudTd>
+                <MudTd DataLabel="Mínimo">@context.EstoqueMinimo</MudTd>
+                <MudTd><MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Alterar" OnClick="() => AlterarVariacao(context)" /></MudTd>
+            </RowTemplate>
+            <NoRecordsContent><MudText>Nenhuma variação ainda.</MudText></NoRecordsContent>
+        </MudTable>
+    }
+
+    <MudPaper Outlined="true" Class="pa-4 admin-formulario">
+        <MudText Typo="Typo.h6">Dados da vela</MudText>
+        @if (categorias.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info">Cadastre uma <MudLink Href="admin/categorias">categoria</MudLink> antes.</MudAlert>
+        }
+        else
+        {
+            <EditForm Model="form" OnValidSubmit="SalvarDados">
+                <DataAnnotationsValidator />
+                <MudSelect T="Guid?" @bind-Value="form.CategoriaId" For="() => form.CategoriaId" Label="Categoria">
+                    @foreach (var c in categorias)
+                    {
+                        <MudSelectItem T="Guid?" Value="c.Id">@c.Nome</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="form.Nome" For="() => form.Nome" Label="Nome" MaxLength="Limites.Nome" />
+                <MudTextField @bind-Value="form.Slug" For="() => form.Slug" Label="Endereço (opcional)" HelperText="Gerado a partir do nome se ficar vazio." MaxLength="Limites.Slug" />
+                <MudTextField @bind-Value="form.Descricao" For="() => form.Descricao" Label="Descrição" Lines="5" MaxLength="Limites.Descricao" />
+                <MudSelect T="TipoCera" @bind-Value="form.TipoCera" Label="Cera">
+                    @foreach (var t in Enum.GetValues<TipoCera>())
+                    {
+                        <MudSelectItem T="TipoCera" Value="t">@t</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" Disabled="Ocupado">
+                    @(Nova ? "Criar vela" : "Salvar dados")
+                </MudButton>
+            </EditForm>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private bool Nova => Id is null;
+    private bool carregando = true;
+    private VelaDetalhe? vela;
+    private IReadOnlyList<CategoriaItem> categorias = [];
+    private IReadOnlyList<AromaItem> aromas = [];
+    private VelaForm form = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        carregando = true;
+        categorias = await Catalogo.CategoriasAsync();
+        aromas = await Catalogo.AromasAsync();
+        vela = Id is { } id ? await Catalogo.VelaAsync(id) : null;
+        form = vela is null
+            ? new()
+            : new()
+            {
+                CategoriaId = vela.CategoriaId,
+                Nome = vela.Nome,
+                Slug = vela.Slug,
+                Descricao = vela.Descricao,
+                TipoCera = vela.TipoCera,
+            };
+        carregando = false;
+    }
+
+    private async Task Recarregar()
+    {
+        if (Id is { } id)
+        {
+            vela = await Catalogo.VelaAsync(id);
+        }
+    }
+
+    private async Task SalvarDados()
+    {
+        var dados = new DadosDaVela(form.CategoriaId!.Value, form.Nome, form.Slug, form.Descricao, form.TipoCera);
+        var r = await Alterar(admin => Catalogo.SalvarVelaAsync(admin, Id, dados), Nova ? "Vela criada." : "Alterações salvas.");
+        if (r.Sucesso && Nova && r.Id is { } novoId)
+        {
+            Navegacao.NavigateTo($"admin/velas/{novoId}");
+        }
+        else if (r.Sucesso)
+        {
+            await Recarregar();
+        }
+    }
+
+    private async Task DefinirAtiva(bool ativa)
+    {
+        await Alterar(admin => Catalogo.DefinirVelaAtivaAsync(admin, Id!.Value, ativa), ativa ? "Vela à venda." : "Vela desativada.");
+        await Recarregar();
+    }
+
+    private async Task DefinirDestaque(bool destaque)
+    {
+        await Alterar(admin => Catalogo.DefinirDestaqueAsync(admin, Id!.Value, destaque));
+        await Recarregar();
+    }
+
+    private Task NovaVariacao() => AbrirVariacao(null);
+
+    private Task AlterarVariacao(VariacaoDetalhe v) => AbrirVariacao(v);
+
+    private async Task AbrirVariacao(VariacaoDetalhe? existente)
+    {
+        var parametros = new DialogParameters<VariacaoDialogo>
+        {
+            { d => d.Existente, existente },
+            { d => d.Aromas, aromas },
+        };
+        var dialogo = await Dialogos.ShowAsync<VariacaoDialogo>(existente is null ? "Nova variação" : "Alterar variação", parametros,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        if (await dialogo.Result is not { Canceled: false, Data: VariacaoForm dados })
+        {
+            return;
+        }
+
+        if (Dinheiro.ParaCentavos(dados.Preco) is not { } centavos)
+        {
+            Avisos.Add("Preço inválido. Use o formato 59,90.", Severity.Error);
+            return;
+        }
+
+        if (existente is null)
+        {
+            await Alterar(admin => Catalogo.AdicionarVariacaoAsync(admin, Id!.Value, new NovaVariacao(
+                dados.AromaId, dados.Tamanho, dados.Sku, centavos, dados.Estoque,
+                dados.PesoGramas, dados.TempoQueimaHoras, dados.EstoqueMinimo)), "Variação adicionada.");
+        }
+        else
+        {
+            // Só variações que pertencem a esta vela (vindas do banco) podem ser alteradas por aqui.
+            await Alterar(admin => Catalogo.AlterarVariacaoAsync(admin, existente.Id, new AlteracaoDeVariacao(
+                centavos, dados.Estoque, dados.PesoGramas, dados.TempoQueimaHoras, dados.EstoqueMinimo)));
+        }
+        await Recarregar();
+    }
+}

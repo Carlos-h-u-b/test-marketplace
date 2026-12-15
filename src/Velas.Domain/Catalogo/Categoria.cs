@@ -16,4 +16,11 @@ public sealed class Categoria : Entidade
     public string Nome { get; private set; }
     public string Slug { get; private set; }
     public int Ordem { get; private set; }
+
+    public void Alterar(string nome, string slug, int ordem)
+    {
+        Nome = Garantir.TextoObrigatorio(nome, Limites.Nome, nameof(nome));
+        Slug = Garantir.Slug(slug, nameof(slug));
+        Ordem = ordem;
+    }
 }

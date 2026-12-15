@@ -28,6 +28,9 @@ public sealed class PrivilegiosDoBancoTests
     [InlineData("CREATE FUNCTION loja.f() RETURNS int AS 'SELECT 1' LANGUAGE sql")]
     [InlineData("COPY loja.velas TO '/tmp/vazamento.csv'")]
     [InlineData("SELECT pg_read_file('/etc/passwd')")]
+    [InlineData("UPDATE loja.auditoria SET acao = 'apagado'")]
+    [InlineData("DELETE FROM loja.auditoria")]
+    [InlineData("TRUNCATE loja.auditoria")]
     public async Task Usuario_da_aplicacao_nao_pode(string sql)
     {
         var erro = await Assert.ThrowsAsync<PostgresException>(() => Executar(_banco.ConexaoApp, sql));

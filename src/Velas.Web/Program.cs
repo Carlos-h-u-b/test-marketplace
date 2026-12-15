@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using MudBlazor.Services;
 using Velas.Infrastructure.Dados;
 using Velas.Web.Components;
 using Velas.Web.Seguranca;
@@ -23,6 +24,9 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents(circuito =>
         // Detalhes de exceções só vão para o navegador em desenvolvimento.
         circuito.DetailedErrors = builder.Environment.IsDevelopment());
+
+// Componentes visuais do painel administrativo (só as páginas /admin carregam o MudBlazor).
+builder.Services.AddMudServices();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<VelasDbContext>("banco", tags: ["pronto"]);

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Velas.Domain.Auditoria;
 using Velas.Domain.Catalogo;
 using Velas.Domain.Comum;
 using Velas.Infrastructure.Identidade;
@@ -31,6 +32,8 @@ public sealed class VelasDbContext
     public DbSet<Vela> Velas => Set<Vela>();
     public DbSet<VariacaoVela> Variacoes => Set<VariacaoVela>();
     public DbSet<ImagemVela> Imagens => Set<ImagemVela>();
+
+    public DbSet<RegistroDeAuditoria> Auditoria => Set<RegistroDeAuditoria>();
 
     /// <summary>Chaves do ASP.NET Core Data Protection (cookies de login e antiforgery).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

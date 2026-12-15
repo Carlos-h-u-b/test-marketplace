@@ -1,0 +1,26 @@
+@page "/admin/auditoria"
+
+<PageTitle>Auditoria</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Auditoria</MudText>
+<MudText Class="mb-4">Últimas 200 alterações feitas no painel. Este registro não pode ser editado nem apagado pela aplicação.</MudText>
+
+<MudTable Items="registros" Dense="true" Hover="true" Outlined="true" Elevation="0">
+    <HeaderContent>
+        <MudTh>Quando (UTC)</MudTh><MudTh>Quem</MudTh><MudTh>Ação</MudTh><MudTh>O quê</MudTh><MudTh>Detalhes</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Quando">@context.Quando.ToString("dd/MM/yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)</MudTd>
+        <MudTd DataLabel="Quem">@(context.EmailDoUsuario ?? context.UsuarioId.ToString())</MudTd>
+        <MudTd DataLabel="Ação">@context.Acao</MudTd>
+        <MudTd DataLabel="O quê">@context.Entidade</MudTd>
+        <MudTd DataLabel="Detalhes">@context.Detalhes</MudTd>
+    </RowTemplate>
+    <NoRecordsContent><MudText>Nenhuma alteração registrada.</MudText></NoRecordsContent>
+</MudTable>
+
+@code {
+    private IReadOnlyList<RegistroItem> registros = [];
+
+    protected override async Task OnInitializedAsync() => registros = await Catalogo.AuditoriaAsync(200);
+}

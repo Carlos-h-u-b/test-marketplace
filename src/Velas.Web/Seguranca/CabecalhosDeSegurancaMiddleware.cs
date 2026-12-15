@@ -7,12 +7,14 @@ internal sealed class CabecalhosDeSegurancaMiddleware
 {
     private readonly RequestDelegate _proximo;
     private readonly string _csp;
+    private readonly string _cspDoPainel;
 
     public CabecalhosDeSegurancaMiddleware(RequestDelegate proximo, IWebHostEnvironment ambiente, IConfiguration configuracao)
     {
         _proximo = proximo;
         string[] destinos = ConfiguracaoDeIdentidade.GoogleConfigurado(configuracao) ? ["https://accounts.google.com"] : [];
         _csp = PoliticaDeConteudo.Montar(ambiente.IsDevelopment(), destinos);
+        _cspDoPainel = PoliticaDeConteudo.Montar(ambiente.IsDevelopment(), destinos, estilosInline: true);
     }
 
     public Task InvokeAsync(HttpContext contexto)
@@ -20,7 +22,7 @@ internal sealed class CabecalhosDeSegurancaMiddleware
         contexto.Response.OnStarting(() =>
         {
             var h = contexto.Response.Headers;
-            h.ContentSecurityPolicy = _csp;
+            h.ContentSecurityPolicy = Painel(contexto.Request.Path) ? _cspDoPainel : _csp;
             // Impede que o navegador "adivinhe" o tipo do conteúdo (MIME sniffing).
             h.XContentTypeOptions = "nosniff";
             // Redundante com frame-ancestors, mas cobre navegadores antigos (clickjacking).
@@ -36,9 +38,23 @@ internal sealed class CabecalhosDeSegurancaMiddleware
             h["Cross-Origin-Resource-Policy"] = "same-origin";
             // Desativa o filtro XSS legado, que pode ser explorado; a proteção real é a CSP.
             h.XXSSProtection = "0";
+            if (AreaPrivada(contexto.Request.Path))
+            {
+                // Painel e telas de conta: nada fica em cache (navegador, proxy ou CDN) nem é indexado.
+                h.CacheControl = "no-store";
+                h.Pragma = "no-cache";
+                h["X-Robots-Tag"] = "noindex, nofollow";
+            }
             return Task.CompletedTask;
         });
 
         return _proximo(contexto);
     }
+
+    internal static bool Painel(PathString caminho) =>
+        caminho.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool AreaPrivada(PathString caminho) =>
+        caminho.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase) ||
+        caminho.StartsWithSegments("/Account", StringComparison.OrdinalIgnoreCase);
 }

@@ -1,0 +1,48 @@
+@inherits LayoutComponentBase
+@layout MainLayout
+@using MudBlazor
+
+<HeadContent>
+    <meta name="robots" content="noindex, nofollow" />
+</HeadContent>
+
+<MudThemeProvider Theme="tema" />
+<MudPopoverProvider />
+<MudDialogProvider CloseOnEscapeKey="true" />
+<MudSnackbarProvider />
+
+<div class="admin">
+    <MudPaper Elevation="0" Outlined="true" Class="admin-menu">
+        <MudNavMenu>
+            <MudNavLink Href="admin" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Resumo</MudNavLink>
+            <MudNavLink Href="admin/velas" Icon="@Icons.Material.Outlined.LocalFireDepartment">Velas</MudNavLink>
+            <MudNavLink Href="admin/categorias" Icon="@Icons.Material.Outlined.Category">Categorias</MudNavLink>
+            <MudNavLink Href="admin/aromas" Icon="@Icons.Material.Outlined.Spa">Aromas</MudNavLink>
+            <MudNavLink Href="admin/auditoria" Icon="@Icons.Material.Outlined.History">Auditoria</MudNavLink>
+        </MudNavMenu>
+    </MudPaper>
+    <section class="admin-conteudo">
+        @Body
+    </section>
+</div>
+
+@code {
+    // Cores da loja (tons de cera e chama); a tipografia segue a do site, sem fontes externas.
+    private readonly MudTheme tema = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#8a5a2b",
+            Secondary = "#c9822b",
+            AppbarBackground = "#8a5a2b",
+            Background = "#fdfaf6",
+        },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography
+            {
+                FontFamily = ["system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+            },
+        },
+    };
+}

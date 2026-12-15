@@ -8,16 +8,40 @@
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["Velas.Web.styles.css"]" />
+    @if (painel)
+    {
+        <link rel="stylesheet" href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" />
+    }
     @* Sem <ImportMap />: ele gera um <script> inline, que a CSP bloqueia de propósito. *@
     <link rel="icon" type="image/png" href="favicon.png" />
-    <HeadOutlet />
+    <HeadOutlet @rendermode="modo" />
 </head>
 
 <body>
-    <Routes />
+    <Routes @rendermode="modo" />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
+    @if (painel)
+    {
+        <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+    }
     <script src="@Assets["Components/Account/Shared/PasskeySubmit.razor.js"]" type="module"></script>
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private bool painel;
+    private IComponentRenderMode? modo;
+
+    // Só o painel /admin é interativo (Blazor Server + MudBlazor). A loja e as telas de conta
+    // são páginas estáticas: menos código no navegador e CSP rígida.
+    protected override void OnParametersSet()
+    {
+        painel = Seguranca.CabecalhosDeSegurancaMiddleware.Painel(HttpContext.Request.Path);
+        modo = painel && HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
+    }
+}

@@ -116,3 +116,33 @@ h1:focus {
     right: 0.75rem;
     top: 0.5rem;
 }
+
+/* Painel administrativo (o restante do visual vem do MudBlazor) */
+.admin {
+    display: flex;
+    gap: 1.5rem;
+    align-items: flex-start;
+}
+
+.admin-menu {
+    min-width: 12rem;
+}
+
+.admin-conteudo {
+    flex: 1;
+    min-width: 0;
+}
+
+.admin-formulario {
+    max-width: 40rem;
+}
+
+@media (max-width: 700px) {
+    .admin {
+        flex-direction: column;
+    }
+
+    .admin-menu {
+        width: 100%;
+    }
+}

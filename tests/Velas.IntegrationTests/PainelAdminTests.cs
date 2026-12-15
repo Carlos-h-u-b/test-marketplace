@@ -1,4 +1,6 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using Velas.Application.Catalogo;
 using Velas.Web.Seguranca;
 
 namespace Velas.IntegrationTests;
@@ -77,6 +79,65 @@ public sealed class PainelAdminTests : IDisposable
         Assert.Equal(1, await AdministradorInicial.PromoverAsync(_fabrica.Services, naoConfirmado.Email!, TextWriter.Null));
         Assert.Equal(1, await AdministradorInicial.PromoverAsync(_fabrica.Services, "ninguem@exemplo.com", TextWriter.Null));
         Assert.Equal(0, await AdministradorInicial.PromoverAsync(_fabrica.Services, confirmado.Email!, TextWriter.Null));
+    }
+
+    [Fact]
+    public async Task Paginas_do_painel_mostram_o_catalogo_sem_cache_e_com_csp_propria()
+    {
+        var adminId = await EntrarComoAdmin();
+        var nome = "Florais " + Guid.NewGuid().ToString("N")[..8];
+        await using (var escopo = _fabrica.Services.CreateAsyncScope())
+        {
+            var catalogo = escopo.ServiceProvider.GetRequiredService<IServicoDeCatalogoAdmin>();
+            Assert.True((await catalogo.SalvarCategoriaAsync(adminId, null, nome, null, 2)).Sucesso);
+        }
+
+        using var lista = await _cliente.GetAsync(new Uri("/admin/categorias", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, lista.StatusCode);
+        Assert.Contains(nome, await lista.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.True(lista.Headers.CacheControl?.NoStore);
+        Assert.Contains("noindex", string.Join(",", lista.Headers.GetValues("X-Robots-Tag")), StringComparison.Ordinal);
+
+        // Só o painel libera estilos inline (MudBlazor); scripts inline continuam proibidos em todo lugar.
+        var cspDoPainel = string.Join(";", lista.Headers.GetValues("Content-Security-Policy"));
+        Assert.Contains("style-src 'self' 'unsafe-inline'", cspDoPainel, StringComparison.Ordinal);
+        Assert.Contains("script-src 'self';", cspDoPainel, StringComparison.Ordinal);
+
+        using var home = await _cliente.GetAsync(new Uri("/", UriKind.Relative));
+        var cspDaLoja = string.Join(";", home.Headers.GetValues("Content-Security-Policy"));
+        Assert.DoesNotContain("unsafe-inline", cspDaLoja, StringComparison.Ordinal);
+        Assert.DoesNotContain("MudBlazor", await home.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var auditoria = await _cliente.GetAsync(new Uri("/admin/auditoria", UriKind.Relative));
+        Assert.Contains($"nome: {nome}", await auditoria.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/admin/velas")]
+    [InlineData("/admin/aromas")]
+    [InlineData("/admin/auditoria")]
+    [InlineData("/admin/velas/nova")]
+    public async Task Paginas_do_painel_exigem_admin(string caminho)
+    {
+        var usuario = await Navegador.CriarUsuario(_fabrica.Services);
+        using var login = await Navegador.Entrar(_cliente, usuario.Email!, Navegador.SenhaValida);
+
+        using var resposta = await _cliente.GetAsync(new Uri(caminho, UriKind.Relative));
+
+        Assert.Contains("/Account/AccessDenied", resposta.Headers.Location?.ToString() ?? "", StringComparison.Ordinal);
+    }
+
+    private async Task<Guid> EntrarComoAdmin()
+    {
+        var admin = await Navegador.CriarUsuario(_fabrica.Services, admin: true, doisFatores: true);
+        using var login = await Navegador.Entrar(_cliente, admin.Email!, Navegador.SenhaValida);
+        var codigo = await Navegador.CodigoDoAutenticador(_fabrica.Services, admin);
+        using var segundoFator = await Navegador.EnviarFormulario(_cliente, login.Headers.Location!.PathAndQuery, "login-with-2fa", new()
+        {
+            ["Input.TwoFactorCode"] = codigo,
+        });
+        Assert.NotNull(Navegador.Cookie(segundoFator, "__Host-velas-sessao"));
+        return admin.Id;
     }
 
     public void Dispose()

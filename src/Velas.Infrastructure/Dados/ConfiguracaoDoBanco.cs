@@ -16,6 +16,8 @@ public static class ConfiguracaoDoBanco
         var conexao = ConexaoSegura.Preparar(configuracao.GetConnectionString(NomeDaConexao), exigirTls, NomeDaConexao);
 
         servicos.AddDbContext<VelasDbContext>(opcoes => Configurar(opcoes, conexao));
+        servicos.AddSingleton(TimeProvider.System);
+        servicos.AddScoped<Velas.Application.Catalogo.IServicoDeCatalogoAdmin, Catalogo.ServicoDeCatalogoAdmin>();
 
         // Chaves de criptografia de cookies/tokens persistidas no banco: sobrevivem a reinícios
         // e são compartilhadas entre instâncias. Em produção, proteja-as também em repouso

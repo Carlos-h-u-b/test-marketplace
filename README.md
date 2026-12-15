@@ -117,6 +117,8 @@ dotnet run --project src/Velas.Web -- promover-admin seu-email@exemplo.com
 
 e ative a autenticação em dois fatores em *Minha conta*. O painel `/admin` só abre com login feito usando o código do autenticador.
 
+**Painel:** em `/admin` você cadastra categorias, aromas e velas; dentro de cada vela adiciona as variações (tamanho × aroma) com SKU, preço e estoque, e põe a vela à venda. O resumo mostra o que está com estoque baixo e a página *Auditoria* lista quem alterou o quê.
+
 **Login com Google (opcional):** crie credenciais OAuth no Google Cloud com a URL de retorno `https://localhost:7221/signin-google` e guarde-as no user-secrets:
 
 ```bash
