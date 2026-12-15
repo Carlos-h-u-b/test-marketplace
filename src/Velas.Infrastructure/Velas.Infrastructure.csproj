@@ -11,6 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Velas.IntegrationTests" />
+    <InternalsVisibleTo Include="Velas.UnitTests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Velas.Application\Velas.Application.csproj" />

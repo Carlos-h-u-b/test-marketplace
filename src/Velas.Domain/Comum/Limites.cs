@@ -9,4 +9,5 @@ public static class Limites
     public const int Sku = 40;
     public const int Url = 500;
     public const int TextoAlternativo = 200;
+    public const int IdExterno = 32;
 }

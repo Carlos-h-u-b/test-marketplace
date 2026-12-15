@@ -662,10 +662,14 @@
       "velas.application": {
         "type": "Project",
         "dependencies": {
-          "Velas.Domain": "[1.0.0, )"
+          "Velas.Domain": "[1.0.0, )",
+          "Velas.Imagens.Contratos": "[1.0.0, )"
         }
       },
       "velas.domain": {
+        "type": "Project"
+      },
+      "velas.imagens.contratos": {
         "type": "Project"
       },
       "velas.infrastructure": {

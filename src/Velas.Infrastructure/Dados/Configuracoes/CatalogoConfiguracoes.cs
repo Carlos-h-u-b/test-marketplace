@@ -84,11 +84,12 @@ internal sealed class ImagemVelaConfiguracao : IEntityTypeConfiguration<ImagemVe
     {
         b.ToTable("imagens_vela", t =>
         {
-            t.HasCheckConstraint("ck_imagens_url_https", "url LIKE 'https://%'");
+            t.HasCheckConstraint("ck_imagens_id_externo", "id_externo ~ '^[0-9a-f]{32}$'");
             t.HasCheckConstraint("ck_imagens_ordem", "ordem >= 0");
         });
-        b.Property(x => x.Url).HasMaxLength(Limites.Url);
         b.Property(x => x.TextoAlternativo).HasMaxLength(Limites.TextoAlternativo);
+        b.Property(x => x.IdExterno).HasMaxLength(Limites.IdExterno).IsFixedLength();
+        b.HasIndex(x => x.IdExterno).IsUnique();
         b.HasIndex(x => new { x.VelaId, x.Ordem });
     }
 }

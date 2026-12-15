@@ -17,6 +17,15 @@ public class PoliticaDeConteudoTests
     }
 
     [Fact]
+    public void Servico_de_imagens_so_e_liberado_para_imagens()
+    {
+        var diretivas = PoliticaDeConteudo.Montar(false, origensDeImagem: ["https://img.minhaloja.com.br"]).Split("; ");
+
+        Assert.Contains("img-src 'self' data: https://img.minhaloja.com.br", diretivas);
+        Assert.Single(diretivas, d => d.Contains("img.minhaloja", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Painel_libera_so_estilo_inline_e_nunca_script()
     {
         var diretivas = PoliticaDeConteudo.Montar(desenvolvimento: false, estilosInline: true).Split("; ");

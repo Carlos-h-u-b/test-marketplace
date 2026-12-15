@@ -37,14 +37,17 @@ public sealed class CatalogoNoBancoTests
         Assert.Equal(PostgresErrorCodes.CheckViolation, erro.SqlState);
     }
 
-    [Fact]
-    public async Task Banco_recusa_url_de_imagem_que_nao_seja_https()
+    [Theory]
+    [InlineData("../../etc/passwd")]
+    [InlineData("0193C3F0000070008000000000000001")]
+    [InlineData("0193c3f000007000800000000000000")]
+    public async Task Banco_recusa_id_de_foto_fora_do_formato(string idExterno)
     {
         var (velaId, _) = await CriarVela();
         await using var db = NovoContexto();
 
         var erro = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
-            $"INSERT INTO loja.imagens_vela (id, vela_id, url, texto_alternativo, ordem, criado_em, atualizado_em) VALUES ({Guid.CreateVersion7()}, {velaId}, {"javascript:alert(1)"}, {"x"}, 0, now(), now())"));
+            $"INSERT INTO loja.imagens_vela (id, vela_id, id_externo, texto_alternativo, ordem, criado_em, atualizado_em) VALUES ({Guid.CreateVersion7()}, {velaId}, {idExterno}, {"x"}, 0, now(), now())"));
 
         Assert.Equal(PostgresErrorCodes.CheckViolation, erro.SqlState);
     }

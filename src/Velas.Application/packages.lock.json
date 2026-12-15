@@ -4,6 +4,9 @@
     "net10.0": {
       "velas.domain": {
         "type": "Project"
+      },
+      "velas.imagens.contratos": {
+        "type": "Project"
       }
     }
   }

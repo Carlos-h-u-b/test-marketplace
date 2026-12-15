@@ -1,3 +1,5 @@
+using Velas.Infrastructure.Imagens;
+
 namespace Velas.Web.Seguranca;
 
 /// <summary>
@@ -13,8 +15,12 @@ internal sealed class CabecalhosDeSegurancaMiddleware
     {
         _proximo = proximo;
         string[] destinos = ConfiguracaoDeIdentidade.GoogleConfigurado(configuracao) ? ["https://accounts.google.com"] : [];
-        _csp = PoliticaDeConteudo.Montar(ambiente.IsDevelopment(), destinos);
-        _cspDoPainel = PoliticaDeConteudo.Montar(ambiente.IsDevelopment(), destinos, estilosInline: true);
+        // Fotos vêm do serviço de imagens próprio (outra origem): liberado só em img-src.
+        string[] imagens = configuracao.GetSection("Imagens").Get<OpcoesDoServicoDeImagens>()?.OrigemPublica() is { } origem
+            ? [origem]
+            : [];
+        _csp = PoliticaDeConteudo.Montar(ambiente.IsDevelopment(), destinos, origensDeImagem: imagens);
+        _cspDoPainel = PoliticaDeConteudo.Montar(ambiente.IsDevelopment(), destinos, estilosInline: true, origensDeImagem: imagens);
     }
 
     public Task InvokeAsync(HttpContext contexto)
