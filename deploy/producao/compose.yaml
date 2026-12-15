@@ -1,0 +1,168 @@
+# Produção na VPS: Caddy (HTTPS) + loja + serviço de imagens + PostgreSQL.
+# Passo a passo em docs/implantacao.md. Valores e segredos vêm do arquivo .env (fora do git),
+# criado a partir de .env.example.
+#
+# Redes:
+#   borda   (com internet)   caddy <-> loja. A loja precisa de internet (Google, pagamentos, e-mail).
+#   fotos   (sem internet)   caddy <-> imagens (só a porta pública 8080).
+#   interna (sem internet)   loja <-> imagens (API interna 8081) e loja <-> postgres.
+# Só o Caddy publica portas no servidor. Banco e serviço de imagens não são alcançáveis de fora
+# e não conseguem acessar a internet.
+
+name: velas
+
+x-endurecido: &endurecido
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  caddy:
+    <<: *endurecido
+    image: caddy:2.11.9-alpine
+    cap_add: [NET_BIND_SERVICE]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ENDERECO_LOJA: ${ENDERECO_LOJA:?defina ENDERECO_LOJA no .env}
+      # Sem domínio para as fotos, o bloco de fotos do Caddyfile fica num endereço interno, sem uso.
+      ENDERECO_FOTOS: ${ENDERECO_FOTOS:-http://fotos.localhost:8099}
+      EMAIL_ACME: ${EMAIL_ACME:?defina EMAIL_ACME no .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-dados:/data
+      - caddy-config:/config
+    tmpfs: [/tmp]
+    networks: [borda, fotos]
+    depends_on: [loja, imagens]
+
+  loja:
+    <<: *endurecido
+    build: { context: ../.., dockerfile: Dockerfile }
+    image: velas-loja:atual
+    environment: &ambiente-loja
+      ASPNETCORE_ENVIRONMENT: Production
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+      AllowedHosts: ${HOSTS_PERMITIDOS:?defina HOSTS_PERMITIDOS no .env}
+      ConnectionStrings__Velas: "Host=postgres;Database=velas;Username=velas_app;Password=${VELAS_SENHA_APP:?defina VELAS_SENHA_APP};GSS Encryption Mode=Disable"
+      # Só confia no X-Forwarded-For/Proto vindo do Caddy (rede "borda").
+      Seguranca__RedesDeProxiesConfiaveis__0: 172.30.10.0/24
+      Imagens__EnderecoInterno: http://imagens:8081
+      Imagens__EnderecoPublico: ${ENDERECO_PUBLICO_FOTOS:?defina ENDERECO_PUBLICO_FOTOS no .env}
+      Imagens__Segredo: ${IMAGENS_SEGREDO:?defina IMAGENS_SEGREDO no .env}
+      Autenticacao__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Autenticacao__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+    tmpfs: [/tmp]
+    mem_limit: 768m
+    cpus: 1.5
+    pids_limit: 256
+    networks: [borda, interna]
+    depends_on:
+      postgres: { condition: service_healthy }
+      imagens: { condition: service_started }
+
+  imagens:
+    <<: *endurecido
+    build: { context: ../.., dockerfile: Dockerfile.imagens }
+    image: velas-imagens:atual
+    environment:
+      Imagens__Segredo: ${IMAGENS_SEGREDO:?defina IMAGENS_SEGREDO no .env}
+      Imagens__SegredoAnterior: ${IMAGENS_SEGREDO_ANTERIOR:-}
+      Imagens__ProxiesConfiaveis__0: 172.30.11.0/24
+      # A API interna (8081) escuta só no endereço da rede "interna": o Caddy, na rede "fotos",
+      # nem chega a ela. A entrega pública (8080) escuta em todas.
+      ASPNETCORE_URLS: "http://0.0.0.0:8080;http://172.30.12.10:8081"
+    volumes:
+      - fotos:/dados/fotos
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+    networks:
+      fotos:
+      interna:
+        ipv4_address: 172.30.12.10
+
+  postgres:
+    <<: *endurecido
+    image: postgres:18-alpine
+    # O PostgreSQL precisa trocar de usuário ao iniciar e escrever em /var/run/postgresql.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    environment:
+      POSTGRES_DB: velas
+      POSTGRES_USER: velas_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      VELAS_SENHA_MIGRADOR: ${VELAS_SENHA_MIGRADOR:?defina VELAS_SENHA_MIGRADOR no .env}
+      VELAS_SENHA_APP: ${VELAS_SENHA_APP:?defina VELAS_SENHA_APP no .env}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ../postgres/papeis.sql:/papeis.sql:ro
+      - ../postgres/init-local.sh:/docker-entrypoint-initdb.d/01-papeis.sh:ro
+    tmpfs: [/tmp, /var/run/postgresql]
+    shm_size: 128m
+    mem_limit: 768m
+    networks: [interna]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U velas_admin -d velas"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # ---- Ferramentas: só rodam quando chamadas (docker compose run --rm ...) ----
+
+  # Migrações e comandos administrativos. Único lugar onde existe a senha do usuário migrador.
+  #   docker compose run --rm ferramentas migrar
+  #   docker compose run --rm ferramentas promover-admin email@exemplo.com
+  ferramentas:
+    <<: *endurecido
+    restart: "no"
+    image: velas-loja:atual
+    profiles: [ferramentas]
+    environment:
+      <<: *ambiente-loja
+      ConnectionStrings__VelasMigracoes: "Host=postgres;Database=velas;Username=velas_migrador;Password=${VELAS_SENHA_MIGRADOR:?defina VELAS_SENHA_MIGRADOR};GSS Encryption Mode=Disable"
+    tmpfs: [/tmp]
+    networks: [interna]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Backup criptografado (restic). Usado por backup.sh e restaurar-teste.sh.
+  backup:
+    restart: "no"
+    image: restic/restic:0.20.0
+    profiles: [ferramentas]
+    environment:
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-/repositorio}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?defina RESTIC_PASSWORD no .env}
+      RESTIC_CACHE_DIR: /tmp/cache
+    volumes:
+      - fotos:/dados/fotos:ro
+      - ${BACKUP_PASTA:-/backup/velas}:/repositorio
+      - ./restauracao:/restauracao
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    # Repositório local não precisa de rede. Para um destino remoto (S3, B2, SFTP), BACKUP_REDE=bridge.
+    network_mode: ${BACKUP_REDE:-none}
+
+networks:
+  borda:
+    ipam: { config: [{ subnet: 172.30.10.0/24 }] }
+  fotos:
+    internal: true
+    ipam: { config: [{ subnet: 172.30.11.0/24 }] }
+  interna:
+    internal: true
+    ipam: { config: [{ subnet: 172.30.12.0/24 }] }
+
+volumes:
+  caddy-dados:
+  caddy-config:
+  fotos:
+  postgres:

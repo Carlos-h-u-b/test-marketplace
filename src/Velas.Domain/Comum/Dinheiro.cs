@@ -5,7 +5,7 @@ namespace Velas.Domain.Comum;
 /// <summary>Conversão entre centavos (como guardamos) e texto em reais (como o admin digita e lê).</summary>
 public static class Dinheiro
 {
-    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+    private static readonly CultureInfo PtBr = FormatoBrasileiro.Cultura;
 
     /// <summary>Máximo aceito: R$ 100.000,00 por item (evita erro de digitação e estouro de inteiro).</summary>
     public const int MaximoCentavos = 10_000_000;

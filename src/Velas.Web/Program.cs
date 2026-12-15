@@ -36,9 +36,11 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 // "dotnet Velas.Web.dll promover-admin email@exemplo.com": dá o papel ADMIN a uma conta já confirmada.
-if (args is ["promover-admin", var emailDoAdmin, ..])
+// Com "--confirmar-email", confirma o e-mail da conta antes (primeiro admin, sem envio de e-mail ainda).
+if (args is ["promover-admin", var emailDoAdmin, .. var opcoes])
 {
-    Environment.ExitCode = await AdministradorInicial.PromoverAsync(app.Services, emailDoAdmin, Console.Out);
+    Environment.ExitCode = await AdministradorInicial.PromoverAsync(app.Services, emailDoAdmin, Console.Out,
+        confirmarEmail: opcoes.Contains("--confirmar-email", StringComparer.Ordinal));
     return;
 }
 

@@ -1,6 +1,6 @@
 # Serviço de imagens próprio ("Velas Imagens"): especificação
 
-> **Status:** aprovada. PRs 1 (serviço) e 2 (fotos no painel) implementados; falta o PR 3 (implantação na VPS). Substitui o Cloudinary previsto antes em `visao-e-arquitetura.md`.
+> **Status:** aprovada. PRs 1 (serviço), 2 (fotos no painel) e 3 (implantação na VPS, ver `implantacao.md`) implementados. Substitui o Cloudinary previsto antes em `visao-e-arquitetura.md`.
 
 ## 1. Objetivo
 

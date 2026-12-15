@@ -1,6 +1,8 @@
 using System.Net;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Velas.Application.Catalogo;
+using Velas.Infrastructure.Identidade;
 using Velas.Web.Seguranca;
 
 namespace Velas.IntegrationTests;
@@ -82,6 +84,21 @@ public sealed class PainelAdminTests : IDisposable
     }
 
     [Fact]
+    public async Task Comando_promover_admin_pode_confirmar_o_email_quando_pedido()
+    {
+        var conta = await Navegador.CriarUsuario(_fabrica.Services, emailConfirmado: false);
+
+        Assert.Equal(1, await AdministradorInicial.PromoverAsync(_fabrica.Services, "ninguem@exemplo.com", TextWriter.Null, confirmarEmail: true));
+        Assert.Equal(0, await AdministradorInicial.PromoverAsync(_fabrica.Services, conta.Email!, TextWriter.Null, confirmarEmail: true));
+
+        await using var escopo = _fabrica.Services.CreateAsyncScope();
+        var usuarios = escopo.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+        var atualizado = await usuarios.FindByEmailAsync(conta.Email!);
+        Assert.True(atualizado!.EmailConfirmed);
+        Assert.True(await usuarios.IsInRoleAsync(atualizado, Papeis.Admin));
+    }
+
+    [Fact]
     public async Task Paginas_do_painel_mostram_o_catalogo_sem_cache_e_com_csp_propria()
     {
         var adminId = await EntrarComoAdmin();
@@ -110,6 +127,10 @@ public sealed class PainelAdminTests : IDisposable
 
         using var auditoria = await _cliente.GetAsync(new Uri("/admin/auditoria", UriKind.Relative));
         Assert.Contains($"nome: {nome}", await auditoria.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var fotos = await _cliente.GetAsync(new Uri("/admin/fotos", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, fotos.StatusCode);
+        Assert.Contains("<title>Fotos</title>", await fotos.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -117,6 +138,7 @@ public sealed class PainelAdminTests : IDisposable
     [InlineData("/admin/aromas")]
     [InlineData("/admin/auditoria")]
     [InlineData("/admin/velas/nova")]
+    [InlineData("/admin/fotos")]
     public async Task Paginas_do_painel_exigem_admin(string caminho)
     {
         var usuario = await Navegador.CriarUsuario(_fabrica.Services);
