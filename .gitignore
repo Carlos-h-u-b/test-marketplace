@@ -20,3 +20,4 @@ appsettings.*.local.json
 *.p12
 *.pem
 *.key
+/dados/

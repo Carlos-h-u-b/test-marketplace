@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Código compartilhado entre a loja e o serviço de imagens: validação de arquivos e assinatura da API interna. -->
+</Project>

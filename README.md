@@ -91,6 +91,16 @@ A loja abre em `https://localhost:7221`. O site funciona **apenas em HTTPS**, in
 
 **Nova migração** (depois de alterar entidades): `dotnet tool restore` e `dotnet ef migrations add <Nome> -p src/Velas.Infrastructure -s src/Velas.Infrastructure -o Dados/Migracoes`.
 
+**Serviço de imagens** (fotos das velas; detalhes em [docs/servico-de-imagens.md](docs/servico-de-imagens.md)):
+
+```bash
+export Imagens__Pasta="$PWD/dados/fotos"          # fora do git
+export Imagens__Segredo="$(openssl rand -base64 32)" # o mesmo valor vai para a loja
+ASPNETCORE_HTTP_PORTS="5180;5181" Imagens__PortaInterna=5181 dotnet run --project src/Velas.Imagens
+```
+
+A porta 5180 entrega as fotos; a 5181 é a API interna, que só a loja usa.
+
 **Testes:**
 
 ```bash
