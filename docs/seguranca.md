@@ -98,6 +98,24 @@ O painel usa **MudBlazor** com Blazor Server interativo. Só as páginas `/admin
 
 Testes: `ServicoDeCatalogoAdminTests.cs` (cadastro completo com auditoria, mensagens sem detalhes internos, categoria em uso não exclui), `PrivilegiosDoBancoTests.cs` (aplicação não altera nem apaga a auditoria), `PainelAdminTests.cs` (todas as páginas do painel exigem admin, `no-store`, CSP do painel diferente da CSP da loja). O fluxo completo pelo navegador foi conferido com Playwright, sem violações de CSP no console.
 
+## 2.4 Serviço de imagens (`Velas.Imagens`)
+
+Especificação completa em [servico-de-imagens.md](servico-de-imagens.md). Controles implementados:
+
+| Ameaça | Controle | Onde |
+|---|---|---|
+| Arquivo malicioso disfarçado de foto (SVG, HTML, poliglota) | Tipo pelos bytes, só JPEG/PNG/WebP; **regravação completa** em WebP (o que vem depois da imagem é descartado); `Content-Type: image/webp` fixo, `nosniff`, `CSP: default-src 'none'; sandbox` | `Velas.Imagens.Contratos/ValidadorDeImagem.cs`, `Processador.cs`, `Apoio.cs` |
+| Bomba de descompressão | Dimensões lidas do cabeçalho e conferidas de novo pelo decodificador **antes** de alocar memória (máx. 40 MP); uma foto processada por vez | `ValidadorDeImagem.cs`, `Processador.cs`, `FilaDeProcessamento` |
+| Localização GPS e dados da câmera | Regravação não carrega metadados; testes procuram os textos do EXIF nas versões entregues | `ServicoDeImagensTests.cs` |
+| Acesso à API interna (enviar, apagar, listar) | Só responde pela **porta interna** (decidida pela porta da conexão, nunca pelo cabeçalho `Host`) **e** com HMAC-SHA256 de método, caminho, data e hash do corpo; janela de 5 min; comparação em tempo constante; segredo de 32+ bytes obrigatório na inicialização; troca de segredo sem parar o serviço | `Program.cs`, `AssinaturaInterna.cs` |
+| Caminho malicioso (`../`) | `id` (32 hexadecimais gerados pelo serviço) e versão (lista fixa) validados antes de montar o caminho, e o caminho final é conferido dentro da pasta do acervo | `Acervo.cs` |
+| Original exposto | O original fica só no disco; não há rota para ele | `Program.cs` |
+| DoS | Versões fixas (nada processado na hora da entrega), limite de 600 pedidos/min por IP, corpo máximo de 8 MB no Kestrel | `Program.cs` |
+| Gravação pela metade | Arquivo temporário + renomear; a foto só "existe" quando os metadados são gravados, por último | `Acervo.cs` |
+| Contêiner comprometido | Imagem chiseled, usuário sem privilégios, roda com sistema de arquivos só leitura (testado com `--read-only`), sem acesso ao banco nem a segredos da loja | `Dockerfile.imagens` |
+
+Testes em `tests/Velas.Imagens.Tests` (41, incluindo o validador): envio e entrega dos três formatos sem metadados, tamanhos e miniatura quadrada, orientação da câmera, poliglota, arquivos perigosos recusados sem nada gravado, API interna invisível pela porta pública, assinatura ausente/errada/vencida/de outro corpo/de outro caminho, exclusão idempotente, caminhos inválidos e o original nunca entregues, regeração de versões.
+
 ## 3. Cadeia de build e dependências
 
 | Controle | Onde |

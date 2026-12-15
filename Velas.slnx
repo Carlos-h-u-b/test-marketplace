@@ -2,10 +2,13 @@
   <Folder Name="/src/">
     <Project Path="src/Velas.Application/Velas.Application.csproj" />
     <Project Path="src/Velas.Domain/Velas.Domain.csproj" />
+    <Project Path="src/Velas.Imagens.Contratos/Velas.Imagens.Contratos.csproj" />
+    <Project Path="src/Velas.Imagens/Velas.Imagens.csproj" />
     <Project Path="src/Velas.Infrastructure/Velas.Infrastructure.csproj" />
     <Project Path="src/Velas.Web/Velas.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Velas.Imagens.Tests/Velas.Imagens.Tests.csproj" />
     <Project Path="tests/Velas.IntegrationTests/Velas.IntegrationTests.csproj" />
     <Project Path="tests/Velas.UnitTests/Velas.UnitTests.csproj" />
   </Folder>
