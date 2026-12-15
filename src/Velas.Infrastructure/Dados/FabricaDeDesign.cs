@@ -12,7 +12,7 @@ internal sealed class FabricaDeDesign : IDesignTimeDbContextFactory<VelasDbConte
     public VelasDbContext CreateDbContext(string[] args)
     {
         var opcoes = new DbContextOptionsBuilder<VelasDbContext>();
-        ConfiguracaoDoBanco.Configurar(opcoes, "Host=localhost;Database=velas_design");
+        ConfiguracaoDoBanco.ConfigurarAvulso(opcoes, "Host=localhost;Database=velas_design");
         return new VelasDbContext(opcoes.Options);
     }
 }

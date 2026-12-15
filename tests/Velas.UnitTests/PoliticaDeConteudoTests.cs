@@ -40,4 +40,13 @@ public class PoliticaDeConteudoTests
         Assert.Contains("connect-src 'self' ws://localhost:* wss://localhost:*", csp, StringComparison.Ordinal);
         Assert.DoesNotContain("upgrade-insecure-requests", csp, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Login_externo_libera_somente_o_provedor_no_form_action()
+    {
+        var diretivas = PoliticaDeConteudo.Montar(false, ["https://accounts.google.com"]).Split("; ");
+
+        Assert.Contains("form-action 'self' https://accounts.google.com", diretivas);
+        Assert.Contains("script-src 'self'", diretivas);
+    }
 }

@@ -20,3 +20,10 @@ dotnet_diagnostic.CA1707.severity = none
 [src/Velas.Infrastructure/Dados/Migracoes/**.cs]
 generated_code = true
 dotnet_diagnostic.CA1861.severity = none
+
+# Telas de conta vindas do template oficial do .NET 10 (Identity). Só regras de desempenho
+# e estilo são relaxadas aqui; as regras de segurança continuam valendo.
+[src/Velas.Web/Components/Account/**.cs]
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
+dotnet_diagnostic.CA1859.severity = none

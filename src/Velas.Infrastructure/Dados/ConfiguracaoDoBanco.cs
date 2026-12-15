@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +25,24 @@ public static class ConfiguracaoDoBanco
             .PersistKeysToDbContext<VelasDbContext>();
 
         return servicos;
+    }
+
+    /// <summary>
+    /// Versão do esquema do Identity (Version3 = com passkeys). O IdentityDbContext lê essa opção
+    /// do provedor de serviços; fora da aplicação web (migrador, design-time, testes) usamos este.
+    /// </summary>
+    private static readonly IServiceProvider ServicosDoIdentity = new ServiceCollection()
+        .Configure<IdentityOptions>(o => o.Stores.SchemaVersion = IdentitySchemaVersions.Version3)
+        .BuildServiceProvider();
+
+    public static void ConfigurarIdentity(IdentityOptions opcoes) =>
+        opcoes.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
+
+    /// <summary>Opções para criar o contexto fora da injeção de dependência da aplicação.</summary>
+    internal static void ConfigurarAvulso(DbContextOptionsBuilder opcoes, string conexao)
+    {
+        Configurar(opcoes, conexao);
+        opcoes.UseApplicationServiceProvider(ServicosDoIdentity);
     }
 
     internal static void Configurar(DbContextOptionsBuilder opcoes, string conexao) =>

@@ -4,7 +4,7 @@ Loja online própria para vender as velas da marca diretamente ao consumidor. **
 
 ## Status
 
-🚧 **Em desenvolvimento.** A solução .NET 10, a base de segurança e o banco de dados (catálogo) estão prontos; autenticação e as telas da loja vêm nas próximas etapas. A visão do produto está em [docs/visao-e-arquitetura.md](docs/visao-e-arquitetura.md) e as decisões de segurança em [docs/seguranca.md](docs/seguranca.md).
+🚧 **Em desenvolvimento.** A solução .NET 10, a base de segurança, o banco de dados (catálogo) e o login (com 2FA e Google) estão prontos; as telas da loja vêm nas próximas etapas. A visão do produto está em [docs/visao-e-arquitetura.md](docs/visao-e-arquitetura.md) e as decisões de segurança em [docs/seguranca.md](docs/seguranca.md).
 
 ## O que a loja vai oferecer (MVP)
 
@@ -109,7 +109,20 @@ docker run --rm -p 8080:8080 --read-only --cap-drop ALL --security-opt no-new-pr
 
 O contêiner escuta HTTP na porta 8080 e espera estar atrás de um proxy que termina o TLS (configurado em `Seguranca:RedesDeProxiesConfiaveis`). Sem isso, ele redireciona tudo para HTTPS.
 
-> ⏳ A criação do primeiro administrador entra junto com a autenticação.
+**Primeiro administrador:** crie uma conta em `/Account/Register` (em desenvolvimento o link de confirmação aparece na tela), depois rode
+
+```bash
+dotnet run --project src/Velas.Web -- promover-admin seu-email@exemplo.com
+```
+
+e ative a autenticação em dois fatores em *Minha conta*. O painel `/admin` só abre com login feito usando o código do autenticador.
+
+**Login com Google (opcional):** crie credenciais OAuth no Google Cloud com a URL de retorno `https://localhost:7221/signin-google` e guarde-as no user-secrets:
+
+```bash
+dotnet user-secrets --project src/Velas.Web set "Autenticacao:Google:ClientId" "<client-id>"
+dotnet user-secrets --project src/Velas.Web set "Autenticacao:Google:ClientSecret" "<client-secret>"
+```
 
 ## Roteiro
 

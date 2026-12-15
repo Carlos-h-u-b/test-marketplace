@@ -8,10 +8,11 @@ internal sealed class CabecalhosDeSegurancaMiddleware
     private readonly RequestDelegate _proximo;
     private readonly string _csp;
 
-    public CabecalhosDeSegurancaMiddleware(RequestDelegate proximo, IWebHostEnvironment ambiente)
+    public CabecalhosDeSegurancaMiddleware(RequestDelegate proximo, IWebHostEnvironment ambiente, IConfiguration configuracao)
     {
         _proximo = proximo;
-        _csp = PoliticaDeConteudo.Montar(ambiente.IsDevelopment());
+        string[] destinos = ConfiguracaoDeIdentidade.GoogleConfigurado(configuracao) ? ["https://accounts.google.com"] : [];
+        _csp = PoliticaDeConteudo.Montar(ambiente.IsDevelopment(), destinos);
     }
 
     public Task InvokeAsync(HttpContext contexto)

@@ -52,6 +52,32 @@ Segurança é o requisito número 1 do projeto. Este documento registra **cada d
 
 Os testes em `tests/Velas.IntegrationTests/PrivilegiosDoBancoTests.cs` e `CatalogoNoBancoTests.cs` sobem um **PostgreSQL real** (Testcontainers), criam os usuários com o mesmo `papeis.sql` de produção, aplicam as migrações com o migrador e comprovam cada item acima, inclusive que `'; DROP TABLE ...` é gravado como texto e não executado.
 
+## 2.2 Login e contas (PR 3)
+
+Base: telas de conta oficiais do template do .NET 10 (ASP.NET Core Identity), endurecidas.
+
+| Ameaça | Controle | Onde |
+|---|---|---|
+| Senha fraca / quebra de hash | Mínimo de **12 caracteres**, 6 distintos, maiúscula, minúscula e número. Hash **PBKDF2-SHA512 com 210 mil iterações** (recomendação OWASP; padrão do .NET é 100 mil) | `Seguranca/ConfiguracaoDeIdentidade.cs` |
+| Força bruta / credential stuffing | **Bloqueio da conta após 5 erros** por 15 minutos (vale também para códigos de 2FA e de recuperação) + rate limit `sensivel` (10 envios/min por IP) em login, cadastro, 2FA, recuperação e redefinição de senha; abrir a página não conta | `ConfiguracaoDeIdentidade.cs`, `Pages/Login.razor` (`lockoutOnFailure: true`), atributos `[EnableRateLimiting]` |
+| Contas falsas | E-mail confirmado obrigatório antes do primeiro login; e-mail único também no banco (`UNIQUE`) | idem, migração `Identidade` |
+| Descobrir quais e-mails têm conta (enumeração) | Login responde igual para e-mail inexistente e senha errada; cadastro com e-mail já usado responde igual a um cadastro novo; confirmação de cadastro e "esqueci a senha" não revelam se a conta existe | `Pages/Register.razor`, `Pages/RegisterConfirmation.razor` |
+| Roubo de sessão | Cookie `__Host-velas-sessao` (`Secure`, `HttpOnly`, `SameSite=Lax`, sem `Domain`), expira após 8 h sem uso. Cookies temporários de 2FA e de login externo: `__Host-`, 10 minutos | `ConfiguracaoDeIdentidade.cs` |
+| Sessão que continua válida depois de trocar a senha | *Security stamp* verificado a cada 5 minutos: trocar senha, ativar 2FA ou ser promovido derruba as outras sessões | idem, `AdministradorInicial.cs` |
+| Links de e-mail vazados | Links de confirmação e de redefinição de senha valem **2 horas** (padrão: 1 dia) | idem |
+| Invasão do painel com senha roubada | Política `admin`: papel `ADMIN` **e** login feito com o código do autenticador nesta sessão (`amr=mfa`). Admin que entrou só com senha (ou pelo Google sem 2FA) é barrado | `Seguranca/PoliticasDeAcesso.cs`, `Pages/Admin/Painel.razor` |
+| Criação indevida de administradores | Não há tela para isso. Só pelo comando `dotnet Velas.Web.dll promover-admin <email>`, que exige acesso ao servidor e e-mail confirmado | `Seguranca/AdministradorInicial.cs` |
+| Login pelo Google pulando o 2FA | `bypassTwoFactor: false`: quem ativou 2FA precisa do código também ao entrar pelo Google. Google só é ativado se as credenciais estiverem configuradas; usa PKCE e não guardamos tokens do Google. A CSP libera `https://accounts.google.com` **apenas** em `form-action` e só quando o Google está ativo | `ConfiguracaoDeIdentidade.cs`, `Pages/ExternalLogin.razor`, `PoliticaDeConteudo.cs` |
+| Link de confirmação exibido na tela | Só em desenvolvimento. Fora dele, enquanto o provedor de e-mail não existir, cadastro e recuperação de senha **falham fechados** (`EmailNaoConfigurado`) | `Seguranca/EmailNaoConfigurado.cs` |
+| CSRF em endpoints de conta | Antiforgery em todos os formulários; POST com token inválido recebe **400** antes de chegar a qualquer endpoint | `Program.cs` |
+| Dados pessoais em logs | Logs de conta registram só o ID (UUID) do usuário, nunca nome ou e-mail | `Components/Account` |
+| LGPD | Telas para baixar os dados pessoais (JSON) e excluir a conta (vindas do template) | `Pages/Manage/PersonalData.razor`, `DeletePersonalData.razor` |
+| Phishing de senha | Suporte a **passkeys** (WebAuthn) para clientes, do template do .NET 10 | `Pages/Manage/Passkeys.razor` |
+
+Testes em `LoginTests.cs`, `CadastroTests.cs` e `PainelAdminTests.cs` preenchem os formulários reais (com antiforgery) e comprovam: atributos do cookie de sessão, bloqueio após 5 erros mesmo com a senha certa depois, conta não confirmada sem login, mesma resposta para e-mail inexistente, 429 no 11º envio, logout sem token recusado, nenhum link de confirmação em produção, senhas fracas recusadas, cadastro repetido indistinguível, e o painel: visitante vai para o login, cliente e admin só com senha são barrados, admin com código TOTP entra.
+
+> **Pendente:** as telas de conta ainda estão em inglês (texto do template) e serão traduzidas junto com o visual da loja. O envio real de e-mails (confirmação, redefinição de senha) entra com o provedor de e-mail.
+
 ## 3. Cadeia de build e dependências
 
 | Controle | Onde |
@@ -96,15 +122,11 @@ Estas regras valem para todo código novo e são checadas na revisão de PR.
 - Regras de negócio importantes também viram `CHECK`/`UNIQUE` no banco.
 - Valores monetários em centavos (`int`), nunca `float`.
 
-### Autenticação e autorização (PR 3)
+### Autenticação e autorização
 
-- ASP.NET Core Identity: hash de senha PBKDF2 (padrão), senha mínima de 12 caracteres, **bloqueio de conta** após 5 tentativas, confirmação de e-mail obrigatória.
-- **2FA obrigatório para administradores.**
-- Cookie de sessão `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, expiração deslizante curta; troca do *security stamp* ao mudar senha.
-- Mensagens de login genéricas ("e-mail ou senha inválidos") para não revelar se o e-mail existe.
-- `/admin` protegido por política de autorização (`[Authorize(Policy = "Admin")]`), nunca só escondendo links.
+- Toda página ou endpoint do painel usa `[Authorize(Policy = PoliticasDeAcesso.Admin)]`; nunca proteger só escondendo links.
 - **Autorização por recurso:** toda consulta de pedido, endereço ou avaliação filtra pelo usuário logado (contra IDOR). Testes de integração cobrem "cliente A não vê pedido do cliente B".
-- Rate limit `sensivel` em login, cadastro, recuperação de senha e checkout.
+- Rate limit `sensivel` também no checkout quando ele existir.
 
 ### Pagamentos (PR do checkout)
 
@@ -129,6 +151,8 @@ Estas regras valem para todo código novo e são checadas na revisão de PR.
 - [ ] `AllowedHosts` com o domínio real, ex.: `minhaloja.com.br;www.minhaloja.com.br`.
 - [ ] TLS terminado no proxy da hospedagem e o IP/rede dele em `Seguranca__RedesDeProxiesConfiaveis__0`.
 - [ ] Segredos (banco, Mercado Pago, Google, e-mail) só em variáveis de ambiente ou cofre (Azure Key Vault), nunca em `appsettings.json`.
+- [ ] Primeiro administrador: cadastrar-se no site, confirmar o e-mail, rodar `dotnet Velas.Web.dll promover-admin <email>` e ativar 2FA em Minha conta.
+- [ ] Login com Google: `Autenticacao__Google__ClientId` e `Autenticacao__Google__ClientSecret` como segredos; no Google Cloud, só a URL de retorno `https://<domínio>/signin-google`.
 - [ ] Usuários do banco criados com `deploy/postgres/papeis.sql`, senhas longas e aleatórias, diferentes entre si.
 - [ ] `ConnectionStrings__Velas` (usuário `velas_app`) na aplicação e `ConnectionStrings__VelasMigracoes` (usuário `velas_migrador`) **só** no passo de deploy que roda `migrar`; ambas com `SSL Mode=VerifyFull`.
 - [ ] Chaves do Data Protection protegidas em repouso (Key Vault ou certificado).

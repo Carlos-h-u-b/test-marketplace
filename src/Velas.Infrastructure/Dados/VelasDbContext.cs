@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Velas.Domain.Catalogo;
 using Velas.Domain.Comum;
+using Velas.Infrastructure.Identidade;
 
 namespace Velas.Infrastructure.Dados;
 
@@ -9,7 +12,8 @@ namespace Velas.Infrastructure.Dados;
 /// Contexto do EF Core. Todo acesso a dados passa por aqui, com consultas LINQ parametrizadas.
 /// É proibido montar SQL concatenando strings (veja docs/seguranca.md).
 /// </summary>
-public sealed class VelasDbContext : DbContext, IDataProtectionKeyContext
+public sealed class VelasDbContext
+    : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>, IDataProtectionKeyContext
 {
     public const string Esquema = "loja";
     public const string TabelaDeMigracoes = "__ef_migracoes";
@@ -31,11 +35,13 @@ public sealed class VelasDbContext : DbContext, IDataProtectionKeyContext
     /// <summary>Chaves do ASP.NET Core Data Protection (cookies de login e antiforgery).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        modelBuilder.HasDefaultSchema(Esquema);
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(VelasDbContext).Assembly);
-        modelBuilder.Entity<DataProtectionKey>().ToTable("chaves_data_protection");
+        base.OnModelCreating(builder);
+        builder.HasDefaultSchema(Esquema);
+        builder.ApplyConfigurationsFromAssembly(typeof(VelasDbContext).Assembly);
+        builder.Entity<DataProtectionKey>().ToTable("chaves_data_protection");
+        builder.Entity<IdentityUserPasskey<Guid>>().ToTable("usuarios_passkeys");
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

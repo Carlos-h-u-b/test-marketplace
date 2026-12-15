@@ -21,6 +21,7 @@ public sealed class CabecalhosDeSegurancaTests : IDisposable
     [InlineData("/")]               // página Blazor
     [InlineData("/app.css")]        // arquivo estático
     [InlineData("/nao-existe")]     // 404
+    [InlineData("/Account/Login")]  // tela de login
     public async Task Toda_resposta_tem_os_cabecalhos_de_seguranca(string caminho)
     {
         using var resposta = await _cliente.GetAsync(new Uri(caminho, UriKind.Relative));
